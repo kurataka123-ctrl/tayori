@@ -33,7 +33,17 @@ const how = (m, h) => `まちがい${m}回・ヒント${h}回`;
 const seen = (n) => TALK[n].lines.map((l) => (typeof l === "function" ? l() : l)).filter(Boolean);
 const say = (l) => { S.msg = l; note(l); };
 const first = (k, t0, x) => { if (S.how[k]) return; if (t0) S.t[k] = t0; S.t[k + "e"] = Date.now(); S.how[k] = x; };
-const down = () => scrollTo({ top: document.documentElement.scrollHeight });
+const still = matchMedia("(prefers-reduced-motion: reduce)");
+let gliding = 0;
+// 会話を進めたとき：前の会話がするすると上へ動き、新しい会話（最後の n 個）が下から出てくる
+const rise = (n) => {
+  cancelAnimationFrame(gliding);
+  const max = () => document.documentElement.scrollHeight - innerHeight, y0 = scrollY, t0 = performance.now(), ms = 600;
+  if (still.matches) return scrollTo(0, max());
+  [...$("app").children].filter((e) => !e.matches(".bar,.pic")).slice(-n).forEach((e) => e.classList.add("new"));
+  const step = () => { const p = Math.min(1, (performance.now() - t0) / ms), e = 1 - (1 - p) ** 3; scrollTo(0, y0 + (max() - y0) * e); if (p < 1) gliding = requestAnimationFrame(step); };
+  gliding = requestAnimationFrame(step);
+};
 
 // 比べる前に、記号を取り、答えに使う漢字をひらがなに直す（長い言葉から順に）
 const KANJI = [["冷凍庫", "れいとうこ"], ["冷蔵庫", "れいぞうこ"], ["冷凍", "れいとう"], ["冷", "れい"], ["凍", "とう"], ["蔵", "ぞう"], ["庫", "こ"], ["開け", "あけ"], ["空け", "あけ"], ["開", "ひら"], ["雪", "ゆき"], ["明か", "あか"], ["灯か", "あか"], ["明", "あか"], ["灯", "あか"], ["太陽", "たいよう"], ["帰", "かえ"], ["只今", "ただいま"], ["唯今", "ただいま"], ["只", "ただ"], ["今", "いま"], ["窓", "まど"], ["夢", "ゆめ"], ["白", "しろ"], ["中", "なか"]];
@@ -75,7 +85,7 @@ const go = (n) => {
   if (n === "tun") S.eve = S.scene === "title" && S.a.asama != null && !S.how.mirror ? 1 : 0;
   S.scene = n; S.i = 0; S.msg = "";
   if (n === "q0" || n === "q1") { const k = +n[1]; S.seat = {}; S.pick = null; S.m[k] = S.h[k] = 0; if (!S.how[n]) S.t[n] = Date.now(); }
-  if (n === "gps") S.g = 0;
+  if (n === "gps") S.g = S.gf = 0;
   if (n === "cup" || n === "cup2") S.lv = 5;
   if (n === "dark") { const h = new Date().getHours(); S.tm = h >= 17 || h < 5 ? "n" : h < 10 ? "m" : "d"; S.late = h >= 20 || h < 5; }
   if (n === "title") S.back = null;
@@ -137,7 +147,7 @@ ${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? one("g
   },
   kit: () => `<h2>持ちものを確かめよう</h2><ul class="kit">${kit(KITPIC.doll, "グレイシアのぬいぐるみ", "この旅の案内役。便りの封筒をあずかっている。")}${kit(KITPIC.env, "封筒　4通", "書いてある時がきたら、ひとつずつひらく。切手も、この中に入っている。")}${kit(KITPIC.white, "真っ白な手紙　1通", "雪のもようの紙が1枚。封筒ではなく、透明なケースに入っている。切手が8枚そろうまで、かばんの中で大事に持っている。")}${kit(KITPIC.tube, "雪の筒　1本", "雪の国で使う。それまで、しまっておく。")}</ul>${bar('<button id="kitok">そろっている</button>')}`,
   doll: () => `<h2>グレイシアを、となりに</h2><p>かばんから出して、窓の外が見える所に座らせよう。</p><p>封筒をあずかってきたのは、この子。旅のあいだ、となりで案内してくれる。</p>${bar('<button id="pass" data-n="paw">座らせた</button>')}`,
-  paw: () => `<h2>前足に、そっとさわろう</h2><p>スマホを、テーブルかひざの上に置こう。片手で、ぬいぐるみの前足にさわる。もう片方の指で、下の結晶を押しつづけよう。</p><button id="hold" aria-label="押しつづける">${pawPic() ? `<img class="art" src="${pawPic()}" alt="" draggable="false">` : ""}<svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="#fff" stroke-linecap="round">${flake(38, 5)}</g></svg></button><p class="nar" id="holdt" role="status">指をはなさずに、3つ数えて。</p><div class="stack"><button class="sub" id="pass" data-n="hello">押さずに進む</button></div>`,
+  paw: () => `<h2>前足に、そっとさわろう</h2><p>スマホを、テーブルかひざの上に置こう。片手で、ぬいぐるみの前足にさわる。もう片方の指で、下の結晶を押しつづけよう。</p><button id="hold" aria-label="押しつづける">${pawPic() ? `<img class="art" src="${pawPic()}" alt="" draggable="false">` : ""}<svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="#fff" stroke-linecap="round">${flake(38, 5)}</g></svg></button><p class="nar" id="holdt" role="status">指をはなさずに、3つ数えて。</p>`,
   q0: () => quiz(0),
   q1: () => quiz(1),
   gap: () => wait("続きは、トンネルで", "エーフィの便りは、外が暗くならないと読めない。高崎のあとは、長いトンネルが続く。窓の外が暗くなったら、続けよう。", "窓の外が暗くなった", "tun", '<button class="sub" data-go="asama">もう、軽井沢を過ぎた</button>'),
@@ -145,13 +155,13 @@ ${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? one("g
   mirror: () => `<h2>エーフィの便り</h2><div class="glass"><div id="rev" style="${S.mh >= 3 ? "transform:none" : ""}">ながい　よるの<br>さきに<br><b>たいよう</b></div></div><p>窓にうつして、いちばん大きな言葉を読もう。</p><p class="small">窓にうつらないときは、ヒントを使おう。</p><form id="f" class="stack">${input("大きな言葉を入力")}<div class="reply" id="msg" role="status">${S.msg}</div><button>答える</button></form><div class="stack"><button class="sub" id="hint">${S.mh >= 3 ? "答えを見る" : "ヒント"}</button>${S.a.asama == null && !S.how.mirror ? '<button class="sub" data-go="asama">もう、軽井沢を過ぎた</button>' : ""}</div>`,
   end1: () => fin("1通目は、ここまで", "スキー場に着いて、雪にさわったら、2番の封筒をひらこう。" + pw(2) + (S.how.mirror ? "" : "</p><p>エーフィの便りは、夜の暗い窓でも読める。最初の画面から、いつでもひらける。")),
   lock() { const n = S.lock || "2"; return `<h2>${ENV[n - 1][1].replace("ひらいて", '<span class="nb">ひらいて</span>')}</h2><p>その時がきたら、${n}番の封筒をひらこう。中に、合言葉が書いてある。</p><form id="f" class="stack">${input("合言葉を入力")}<div class="reply" id="msg" role="status">${S.msg}</div><button>ひらく</button></form><div class="stack"><button class="sub" id="lost">${S.lost ? "さがしても、見つからない" : "封筒が見つからない"}</button></div>`; },
-  gps: () => `<h2>雪の気配をさがす</h2><p>滑りはじめる前に、安全な所で立ち止まろう。グレイシアが近くにいたら、かばんから少しだけ顔を出してあげよう。</p><p class="small">寒いときは、ボタンを押したあと、建物の中で続きを読もう。</p><div class="reply" id="msg" role="status">${S.msg}</div><div class="stack"><button id="seek" ${S.g ? "disabled" : ""}>${S.g ? "さがしている……" : "雪の気配をさがす"}</button><button class="sub" id="pass" data-n="arrive">見つかったことにして進む</button></div>`,
+  gps: () => `<h2>雪の気配をさがす</h2><p>滑りはじめる前に、安全な所で立ち止まろう。グレイシアが近くにいたら、かばんから少しだけ顔を出してあげよう。</p><p class="small">寒いときは、ボタンを押したあと、建物の中で続きを読もう。</p><div class="reply" id="msg" role="status">${S.msg}</div><div class="stack"><button id="seek" ${S.g ? "disabled" : ""}>${S.g ? "さがしている……" : "雪の気配をさがす"}</button>${SET.spot && S.gf ? '<button class="sub" id="pass" data-n="arrive">見つかったことにして進む</button>' : ""}</div>`,
   end2: () => fin("2通目は、ここまで", "切手は封筒に入れたまま、スマホは上着の内側にしまおう。</p><p>滑りおわったら、帰る前に、最初の画面の「雪を筒に入れる」を押そう。</p><p>次の封筒は、部屋に戻ってから。夜でも、次の朝でも大丈夫。" + pw(3)),
   cup: () => `<h2>雪を、筒に入れよう</h2><p>50mLの線まで、押さえずにふんわり入れる。全部とけたら、水はどこまでになる？　予想しよう。</p>${cup(S.lv, null)}${range()}${bar('<button class="sub" id="none">あとでやる</button><button id="set">この高さにする</button>')}`,
   cup2: () => `<h2>水は、どこまである？</h2><p>筒をまっすぐ立てて、本物の水の高さに合わせよう。</p>${cup(S.lv, S.a.cup)}${range()}${bar('<button class="sub" id="notyet">まだとけていない</button><button id="set">この高さだった</button>')}`,
   fold: () => `<h2>ブラッキーの便り</h2><p>模様の紙から、5文字の言葉を見つけよう。</p><div class="sheet">${foldPic(S.fh >= 3)}</div><form id="f" class="stack">${input("見つけた言葉を入力")}<div class="reply" id="msg" role="status">${S.msg}</div><button>答える</button></form><div class="stack"><button class="sub" id="hint">${S.fh >= 3 ? "答えを見る" : "ヒント"}</button></div>`,
   end3: () => fin("3通目は、ここまで", "帰りの列車が動きだしたら、4番の封筒をひらこう。" + pw(4)),
-  end4: () => `<h2>旅の便りは、これで全部</h2>${ticket()}${book()}<p>切手が8枚そろった。手紙の1番と5番の枠にはったら、宛先を読もう。きっぷは、最初の画面からいつでも見られる。</p><div class="stack"><button data-go="post">手紙の宛先を読む</button></div>`,
+  end4: () => `<h2>旅の便りは、これで全部</h2>${ticket()}${book()}<p>切手が8枚そろった。手紙の1番と5番の枠に、切手をはろう。まだはっていない切手があれば、それもはろう。8枚ともはったら、宛先を読もう。</p><p>きっぷは、最初の画面からいつでも見られる。</p><div class="stack"><button data-go="post">手紙の宛先を読む</button></div>`,
   tick: () => `<h2>帰りのきっぷ</h2>${ticket()}<p>この番号は、旅の最後に使う。それまで、なくさないように。</p>`,
   post: () => `<h2>手紙の宛先は？</h2>${book()}<p>切手の字を、番号の順に読もう。</p>${word("宛先を入力")}`,
   mail: () => `<h2>家に着いたら、手紙を出そう</h2><ul class="kit">${num(1, "真っ白な手紙をケースから出して、4番の封筒に入っていた袋に入れる。切手は、はったままでいい。")}${num(2, "袋を、冷凍庫に平らに入れる。")}</ul><p>それまでは、スマホをしまって大丈夫。</p><div class="stack"><button data-go="${early() && !S.sentAt ? "when" : "sent"}">冷凍庫に入れた</button></div>`,
@@ -213,6 +223,7 @@ const sound = (n) => {
 
 // ---------------- 描いて、ボタンをつなぐ ----------------
 function draw() {
+  cancelAnimationFrame(gliding);
   const s = S.scene;
   $("app").innerHTML = TALK[s] ? talk() : V[s]();
   $("app").style.paddingBottom = (document.querySelector(".bar")?.offsetHeight || (PC ? -4 : 80)) + 24 + "px";
@@ -240,9 +251,9 @@ function wireTalk(s) {
     S.i++;
     if (!L[S.i].ask) note(L[S.i]);
     if (s === "finale" && S.i <= 10) sound("home");
-    draw(); ($("next") || document.querySelector("[data-ask]")).focus({ preventScroll: true }); down();
+    draw(); ($("next") || document.querySelector("[data-ask]")).focus({ preventScroll: true }); rise(1);
   });
-  all("[data-ask]", (b) => b.addEventListener("click", () => { const k = L[S.i].ask, o = ASK[k].o[+b.dataset.ask]; S.a[k] = +b.dataset.ask; note("あなた：" + o[0]); note(o[1]); draw(); $("next").focus({ preventScroll: true }); down(); }));
+  all("[data-ask]", (b) => b.addEventListener("click", () => { const k = L[S.i].ask, o = ASK[k].o[+b.dataset.ask]; S.a[k] = +b.dataset.ask; note("あなた：" + o[0]); note(o[1]); draw(); $("next").focus({ preventScroll: true }); rise(2); }));
 }
 
 function wireWord(s) {
@@ -346,7 +357,7 @@ const spotPark = () => GEO.readParks([{ id: "spot", points: [SET.spot] }]).parks
 let seeking = null;
 const stopSeek = () => { if (seeking) { seeking.stop(); clearTimeout(seeking.slow); seeking = null; } S.g = 0; };
 function seek() {
-  const here = () => S.scene === "gps", done = (msg) => { stopSeek(); if (!here()) return; if (!msg) return go("arrive"); say(msg); draw(); };
+  const here = () => S.scene === "gps", done = (msg) => { stopSeek(); if (!here()) return; if (!msg) return go("arrive"); S.gf = 1; say(msg); draw(); };
   stopSeek(); S.g = 1; S.msg = MORE.gps.wait; draw();
   // 目的地が入っていないときは、位置を調べずに進む（あとの年に遊び直すときも、ここで止まらない）
   if (!SET.spot) { const t = setTimeout(() => done(""), 1600); seeking = { stop: () => clearTimeout(t) }; return; }
@@ -355,7 +366,7 @@ function seek() {
     cfg: GPS, geo: navigator.geolocation, found: [], parks: spotPark(),
     onDone: (d) => done(d.result === "found" ? "" : d.result === "none" ? MORE.gps.none : d.result === "unclear" ? MORE.gps.unclear : MORE.gps.failed),
   });
-  seeking = { stop: () => c.stop(), slow: setTimeout(() => { if (here() && $("msg")) $("msg").textContent = MORE.gps.slow; }, 12000) };
+  seeking = { stop: () => c.stop(), slow: setTimeout(() => { if (here()) { S.gf = 1; S.msg = MORE.gps.slow; draw(); } }, 12000) };
 }
 
 // 手紙を待つ画面を出したまま朝になったとき、続きのボタンを出す

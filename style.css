@@ -116,6 +116,11 @@ dialog .end{border:0}input[type=file]{background:transparent;color:var(--text);f
 #stage .snow circle{animation:fall 14s linear infinite}#stage.lit .snow{opacity:.25}
 @keyframes fall{from{transform:translateY(-60px)}to{transform:translateY(660px)}}
 @media (prefers-reduced-motion:reduce){#stage *{transition-duration:.01s!important;animation:none!important}}
+/* 会話を進めたとき、新しい会話が下から出てくる */
+.new{animation:rise .55s .12s cubic-bezier(.2,.8,.3,1) both}.new p{animation:glow 1.5s .3s ease-out both}
+@keyframes rise{from{opacity:0;transform:translateY(34px)}to{opacity:1;transform:none}}
+@keyframes glow{from{box-shadow:0 0 0 4px #a9e4ee}to{box-shadow:0 0 0 4px #a9e4ee00}}
+@media (prefers-reduced-motion:reduce){.new,.new p{animation:none}}
 .nb{white-space:nowrap}h2:focus{outline:none}
 
 /* 端末に保存した絵（art.js） */
