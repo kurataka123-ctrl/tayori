@@ -71,6 +71,8 @@ const go = (n) => {
   if (old && old.stamp) S.st = [...new Set([...S.st, ...old.stamp])].sort();
   if (/^end\d/.test(n) && !S.done.includes(n[3])) S.done.push(n[3]);
   if (n === "fin" && !S.done.includes("5")) S.done.push("5");
+  // エーフィの便りを、浅間山のあと（夜など）に最初の画面から読むときだけ、浅間山へ進まない
+  if (n === "tun") S.eve = S.scene === "title" && S.a.asama != null && !S.how.mirror ? 1 : 0;
   S.scene = n; S.i = 0; S.msg = "";
   if (n === "q0" || n === "q1") { const k = +n[1]; S.seat = {}; S.pick = null; S.m[k] = S.h[k] = 0; if (!S.how[n]) S.t[n] = Date.now(); }
   if (n === "gps") S.g = 0;
@@ -118,11 +120,11 @@ const V = {
   title() {
     if (!S.kit) return `${heroPic()}<h1>グレイシアからの便り</h1><p>${MORE.first}</p><div class="stack"><button data-go="kit">${MORE.firstGo}</button></div>${ver()}`;
     const D = (n) => S.done.includes(n), b = (g, t) => `<div class="stack"><button data-go="${g}">${t}</button></div>`;
-    return `${heroPic()}<h1>グレイシアからの便り</h1>${S.back ? '<div class="stack"><button id="cont">つづきから</button></div>' : ""}<div class="env">${ENV.map(([n, t]) => `<button data-env="${n}" class="${S.open.includes(n) ? "" : "shut"}"><b>${n}</b><span>${t.replace(/、(.+)$/, "、<wbr><span class=\"nb\">$1</span>")}</span><small>${D(n) ? "読み返す" : S.open.includes(n) ? "ひらける" : "まだ"}</small></button>`).join("")}</div>
-${D("1") && !S.how.mirror && !D("4") ? b("tun", "エーフィの便りを読む") : ""}${S.a.cup != null && S.a.real == null ? b("cup2", "筒を見る") : ""}${D("2") && !D("4") && S.a.cup == null ? b("cup", "雪を筒に入れる") : ""}<h2>真っ白な手紙</h2>${book()}<div class="stack">${S.st.length < 8 ? `<p class="small">切手があと${8 - S.st.length}枚そろうと、宛先が分かる。</p>` : `<button data-go="${S.read ? "pcgo" : S.sent ? "night2" : S.posted ? "mail" : "post"}">${S.posted ? "手紙の続きへ" : "宛先を読む"}</button>`}${D("4") ? '<button data-go="tick">帰りのきっぷを見る</button>' : ""}<button class="sub" data-go="rec">旅の記録</button></div>${ver()}`;
+    return `${heroPic()}<h1>グレイシアからの便り</h1>${S.back && !(S.back === "night2" && S.sent && !S.read) ? '<div class="stack"><button id="cont">つづきから</button></div>' : ""}<div class="env">${ENV.map(([n, t]) => `<button data-env="${n}" class="${S.open.includes(n) ? "" : "shut"}"><b>${n}</b><span>${t.replace(/、(.+)$/, "、<wbr><span class=\"nb\">$1</span>")}</span><small>${D(n) ? "読み返す" : S.open.includes(n) ? "ひらける" : "まだ"}</small></button>`).join("")}</div>
+${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? b("gap2", "1通目の続きへ") : ""}${D("1") && !S.how.mirror && !D("4") ? b("tun", "エーフィの便りを読む") : ""}${S.a.cup != null && S.a.real == null ? b("cup2", "筒を見る") : ""}${D("2") && !D("4") && S.a.cup == null ? b("cup", "雪を筒に入れる") : ""}<h2>真っ白な手紙</h2>${book()}<div class="stack">${S.st.length < 8 ? `<p class="small">切手があと${8 - S.st.length}枚そろうと、宛先が分かる。</p>` : `${S.sent && !S.read ? `<p class="small">手紙は、冷凍庫の中。${dawn() ? "そろそろ、届いているかもしれない。" : "ひと晩待って、朝になったら続きがひらく。"}</p>` : ""}<button data-go="${S.read ? "pcgo" : S.sent ? "night2" : S.posted ? "mail" : "post"}">${S.sent && !S.read && !dawn() ? "手紙のようすを見る" : S.posted ? "手紙の続きへ" : "宛先を読む"}</button>`}${D("4") ? '<button data-go="tick">帰りのきっぷを見る</button>' : ""}<button class="sub" data-go="rec">旅の記録</button></div>${ver()}`;
   },
   kit: () => `<h2>持ちものを確かめよう</h2><ul class="kit">${kit(KITPIC.doll, "グレイシアのぬいぐるみ", "この旅の案内役。手紙をあずかっている。")}${kit(KITPIC.env, "封筒　4通", "書いてある時がきたら、ひとつずつひらく。切手も、この中に入っている。")}${kit(KITPIC.white, "真っ白な手紙　1通", "切手が8枚そろうまで、かばんの中で大事に持っている。")}${kit(KITPIC.tube, "雪の筒　1本", "雪の国で使う。それまで、しまっておく。")}</ul>${bar('<button id="kitok">そろっている</button>')}`,
-  doll: () => `<h2>グレイシアを、となりに</h2><p>かばんから出して、窓の外が見える所に座らせよう。</p><p>封筒をあずかってきたのは、この子。旅のあいだ、見たものをみんなに届けてくれる。</p>${bar('<button id="pass" data-n="paw">座らせた</button>')}`,
+  doll: () => `<h2>グレイシアを、となりに</h2><p>かばんから出して、窓の外が見える所に座らせよう。</p><p>封筒をあずかってきたのは、この子。旅のあいだ、となりで案内してくれる。</p>${bar('<button id="pass" data-n="paw">座らせた</button>')}`,
   paw: () => `<h2>前足に、そっとさわろう</h2><p>スマホを、テーブルかひざの上に置こう。片手で、ぬいぐるみの前足にさわる。もう片方の指で、下の結晶を押しつづけよう。</p><button id="hold" aria-label="押しつづける"><svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="#fff" stroke-linecap="round">${flake(38, 5)}</g></svg></button><p class="nar" id="holdt" role="status">指をはなさずに、3つ数えて。</p><div class="stack"><button class="sub" id="pass" data-n="hello">押さずに進む</button></div>`,
   q0: () => quiz(0),
   q1: () => quiz(1),
@@ -141,7 +143,7 @@ ${D("1") && !S.how.mirror && !D("4") ? b("tun", "エーフィの便りを読む"
   tick: () => `<h2>帰りのきっぷ</h2>${ticket()}<p>この番号は、旅の最後に使う。それまで、なくさないように。</p>`,
   post: () => `<h2>手紙の宛先は？</h2>${book()}<p>切手の字を、番号の順に読もう。</p>${word("宛先を入力")}`,
   mail: () => `<h2>家に着いたら、手紙を出そう</h2><ul class="kit">${num(1, "封筒から、真っ白な紙だけを出す。4番の封筒に入っていた袋に入れる。")}${num(2, "袋を、冷凍庫に入れる。")}${num(3, "切手をはった封筒は、手もとに残しておく。")}</ul><p>それまでは、スマホをしまって大丈夫。</p><div class="stack"><button data-go="sent">冷凍庫に入れた</button></div>`,
-  night2: () => `<h2>続きは、明日の朝</h2><p>手紙は、冷凍庫の中。ひと晩、待ってみよう。</p><div class="stack">${dawn() ? '<button id="pass" data-n="morning">朝になった</button>' : '<p class="nar">朝になったら、ここに続きのボタンが出る。</p>'}</div>`,
+  night2: () => `<h2>${dawn() ? "朝の続き" : "続きは、明日の朝"}</h2><p>${dawn() ? "手紙は、冷凍庫の中。ひと晩、待っていた。" : "手紙は、冷凍庫の中。今夜は、ここまで。スマホをしまって大丈夫。"}</p><div class="stack">${dawn() ? '<button id="pass" data-n="morning">朝になった</button>' : '<p class="nar">朝になったら、この画面に「朝になった」のボタンが出る。</p>'}</div>`,
   look: () => `<h2>冷凍庫をあけよう</h2><p>袋から手紙を取り出して、よく見てみよう。</p><p>見おわるまで、この先は押さないでね。</p><div class="stack"><button data-go="how">手紙を見た</button></div>`,
   how: () => `<h2>手紙は、どうなっていた？</h2><div class="stack"><button data-go="came">字が出ていた</button><button data-go="faint">うっすら見える</button><button data-go="blank">真っ白なままだった</button></div>`,
   copy: () => `<h2>手紙の写し</h2>${LETTER}${bubble("グレイシア：読めたら、パソコンをひらいて。わたしも、となりに座らせてね。")}<div class="stack"><button data-go="pcgo">わかった</button></div>`,
@@ -328,6 +330,10 @@ function seek() {
   });
   seeking = { stop: () => c.stop(), slow: setTimeout(() => { if (here() && $("msg")) $("msg").textContent = MORE.gps.slow; }, 12000) };
 }
+
+// 手紙を待つ画面を出したまま朝になったとき、続きのボタンを出す
+const wake = () => { if (!document.hidden && dawn() && ((S.scene === "night2" && !$("pass")) || (S.scene === "title" && S.sent && !S.read)) && !document.querySelector("dialog[open]")) draw(); };
+document.addEventListener("visibilitychange", wake); addEventListener("pageshow", wake); setInterval(() => { if (S.scene === "night2") wake(); }, 30000);
 
 // ---------------- 上のボタンと、会話の記録 ----------------
 on("homeBtn", () => { stopSeek(); if (!["rec", "lock", "kit", "title", "tick", "pcgo"].includes(S.scene)) S.back = S.scene; S.msg = ""; S.scene = "title"; draw(); scrollTo(0, 0); });
