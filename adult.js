@@ -2,7 +2,7 @@
    adult.js ― 大人用のメニューと、圏外用の保存
    ----------------------------------------------------------------
    ・ひらき方：画面の下の「ver 1.0」を、続けて5回押す。
-   ・目的地の位置と、家の地図のファイルは、この端末の中だけに残す。どこにも送らない。
+   ・目的地の位置は、この端末の中だけに残す。どこにも送らない。
    ================================================================ */
 let taps = [];
 function wireVer(b) {
@@ -44,8 +44,7 @@ function openAdult() {
   const d = $("adult");
   d.innerHTML = `<h2 tabindex="-1" autofocus>大人用のメニュー</h2><p class="small">先の場面の名前が出ます。遊ぶ人には見せないでください。</p>
 <h3>圏外の準備</h3><p id="aoff">調べています……</p>
-${PC ? `<h3>家の地図</h3><p id="amap">${Stage.custom() ? "本当の家の地図を使っています。" : "作り物の家の絵を使っています。"}</p><p class="small">「家の地図」のファイルを選ぶと、このパソコンの中だけに保存します。</p><div class="stack"><input type="file" id="afile" accept=".json,application/json" aria-label="家の地図のファイル"><button class="sub" id="amapno">作り物の絵にもどす</button></div>
-<h3>音</h3><div class="stack"><button class="sub" id="asnd">音を鳴らしてみる</button></div>`
+${PC ? `<h3>音</h3><div class="stack"><button class="sub" id="asnd">音を鳴らしてみる</button><button class="sub" id="abgm">エンディングの曲を8秒鳴らす</button></div>`
     : `<h3>雪の気配の目的地</h3><p id="aspot">${spotText()}</p><p class="small">地図アプリでスキー場を長押しして、出てきた「緯度, 経度」を貼ります。この端末の中だけに保存します。目的地から${GPS.radius}m以内で見つかります。</p>
 <div class="stack"><input id="ain" aria-label="緯度, 経度" placeholder="緯度, 経度" autocomplete="off"><button class="sub" id="aset">この位置を入れる</button><button class="sub" id="anow">いまいる場所を入れる（ためす用）</button><button class="sub" id="atest">いまの位置で判定をためす</button><button class="sub" id="adel">目的地を消す</button></div><p id="ares" class="reply" role="status"></p>
 <h3>封筒の合言葉</h3><p>2番：${PASS[2]}　3番：${PASS[3]}　4番：${PASS[4]}</p>`}
@@ -54,7 +53,7 @@ ${PC ? `<h3>家の地図</h3><p id="amap">${Stage.custom() ? "本当の家の地
 ${!PC && navigator.standalone === false ? `<h3>ためす用</h3><div class="stack"><button class="sub" id="abrw">${SET.browser ? "アイコンの案内を出す" : "アイコンなしで、このまま遊ぶ"}</button></div>` : ""}
 <h3>キャラクターの絵</h3><div id="aart"></div>
 <h3>旅の記録</h3><p class="small">選んだ答えと、かかった時間です。先の場面の名前も出ます。</p><div class="slip" id="recs">${recText().split("\n").map((x) => `<p>${x}</p>`).join("")}</div><div class="stack"><button class="sub" id="copy">記録をコピー</button>${navigator.share ? '<button class="sub" id="share">記録を共有</button>' : ""}</div><p id="recmsg" class="small" role="status"></p>
-<h3>記録を消す</h3><p class="small">遊んだ記録だけを消して、最初の画面にもどします。${PC ? "家の地図" : "目的地"}と、保存した絵は残ります。消した記録は、もどせません。</p><div class="stack"><button class="sub danger" id="awipe">記録を消す</button><button id="aclose">とじる</button></div>`;
+<h3>記録を消す</h3><p class="small">遊んだ記録だけを消して、最初の画面にもどします。${PC ? "" : "目的地と、"}保存した絵は残ります。消した記録は、もどせません。</p><div class="stack"><button class="sub danger" id="awipe">記録を消す</button><button id="aclose">とじる</button></div>`;
   d.showModal(); d.scrollTop = 0;
   offlineState().then((t) => { if ($("aoff")) $("aoff").textContent = t; });
   on("aclose", () => { stopTest(); d.close(); trySwitch(); });
@@ -69,19 +68,12 @@ ${!PC && navigator.standalone === false ? `<h3>ためす用</h3><div class="stac
   });
   if ($("abrw")) on("abrw", () => { SET.browser = !SET.browser; store(SETKEY, SET); d.close(); boot(); });
   Art.menu($("aart"), "sub", !PC && navigator.standalone === false ? "いまはSafariでひらいています。旅で使うのはアイコンのほうなので、ホーム画面の「たより」からひらいて、絵を入れてください。" : "", "tayori");
-  if (PC) wireMap(d); else wireSpot();
+  if (PC) wireSound(); else wireSpot();
 }
 
-function wireMap(d) {
-  $("afile").addEventListener("change", async (e) => {
-    const f = e.target.files[0]; if (!f) return;
-    let p = null; try { p = JSON.parse(await f.text()); } catch { /* 下で知らせる */ }
-    if (!Stage.okPack(p)) { $("amap").textContent = "このファイルは、家の地図として読めませんでした。"; return; }
-    const ok = store(MAPKEY, p); Stage.mount($("stage"), p); stage();
-    $("amap").textContent = ok ? "本当の家の地図に変えました。" : "地図は変わりましたが、保存できませんでした。ひらき直すと、もとにもどります。";
-  });
-  on("amapno", () => { localStorage.removeItem(MAPKEY); Stage.mount($("stage"), null); stage(); $("amap").textContent = "作り物の家の絵を使っています。"; });
+function wireSound() {
   on("asnd", () => sound("end"));
+  on("abgm", () => { Song.test(); });
 }
 
 let testing = null;

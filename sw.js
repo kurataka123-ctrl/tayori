@@ -1,5 +1,5 @@
 // 圏外でも動かすための仕組み（Service Worker）。
-// FILES を全部保存できたときだけ、新しい版に切りかわる。haru.html（春のページ）は保存せず、いつも最新を見せる
+// FILES を全部保存できたときだけ、新しい版に切りかわる。haru.html（春のページ）と bgm（曲）は保存しない
 importScripts("files.js");
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))));
@@ -12,6 +12,6 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
-  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.endsWith("/haru.html")) return;
+  if (e.request.method !== "GET" || u.origin !== location.origin || u.pathname.endsWith("/haru.html") || u.pathname.includes("/bgm/")) return;
   e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r || fetch(e.request)));
 });

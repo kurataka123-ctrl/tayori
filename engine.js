@@ -7,7 +7,7 @@
    ================================================================ */
 "use strict";
 const PC = document.body.classList.contains("pc");
-const KEY = PC ? "tayori-02-pc" : "tayori-02", SETKEY = "tayori-02-set", MAPKEY = "tayori-02-ie";
+const KEY = PC ? "tayori-02-pc" : "tayori-02", SETKEY = "tayori-02-set";
 const $ = (i) => document.getElementById(i);
 
 // 雪の気配（GPS）の判定。第1話の公園で確かめた決まりを使い、広いスキー場に合わせて範囲だけ広げた【仮】
@@ -229,7 +229,7 @@ function draw() {
   $("app").style.paddingBottom = (document.querySelector(".bar")?.offsetHeight || (PC ? -4 : 80)) + 24 + "px";
   $("homeBtn").hidden = PC || s === "title" || s === "setup";
   $("logBtn").hidden = !S.log.length || s === "setup";
-  if (PC) stage();
+  if (PC) { stage(); Song.scene(s); }
   if (s !== "setup") save();
   if (s === "title" && typeof trySwitch === "function") trySwitch();
   all("[data-go]", (b) => b.addEventListener("click", () => go(b.dataset.go)));
@@ -378,6 +378,12 @@ on("homeBtn", () => { stopSeek(); if (/^end/.test(S.scene)) S.back = null; else 
 on("logBtn", () => { $("logBody").innerHTML = S.log.map((l) => `<p>${l}</p>`).join(""); $("log").showModal(); $("log").scrollTop = 1e6; });
 on("logClose", () => $("log").close());
 
+// 音のON/OFF（パソコンだけ）。場面の音と、エンディングの曲をまとめて切りかえる
+if (PC) {
+  const show = () => { $("sndBtn").textContent = SET.mute ? "🔇 音：OFF" : "🔊 音：ON"; $("sndBtn").setAttribute("aria-pressed", String(!SET.mute)); };
+  on("sndBtn", () => { SET.mute = !SET.mute; store(SETKEY, SET); show(); Song.sync(300); }); show();
+}
+
 // ---------------- 始める ----------------
 // iPhoneのSafariでひらいたときは、アイコンの置き方だけを出す（記録がSafariとアイコンに分かれるのを防ぐ）
 const needIcon = () => !PC && navigator.standalone === false && !SET.browser;
@@ -389,7 +395,7 @@ function boot() {
   S = x && (TALK[x.scene] || (V[x.scene] && x.scene !== "setup")) ? { ...fresh(), ...x, g: 0 } : fresh();
   if (S.scene === "gps") S.msg = "";
   if (needIcon()) S = { ...fresh(), scene: "setup" };
-  if (PC) Stage.mount($("stage"), load(MAPKEY, null));
+  if (PC) Stage.mount($("stage"));
   draw();
   artOn(); Art.load();
 }
