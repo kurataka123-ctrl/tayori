@@ -39,15 +39,24 @@ const Stage = (() => {
 <g class="fog" clip-path="url(#mapclip)"><rect x="${MAP.x}" y="${MAP.y}" width="${MAP.w}" height="${MAP.h}" fill="#eef7f9" opacity=".62"/><g filter="url(#soft)" fill="#fff" opacity=".8">${[[60, 300, 130, 60], [250, 60, 170, 60], [430, 250, 190, 70], [640, 80, 130, 70], [330, 170, 150, 40]].map(([x, y, a, b]) => `<ellipse cx="${MAP.x + x}" cy="${MAP.y + y}" rx="${a}" ry="${b}"/>`).join("")}</g></g></g>
 <g class="drift"><path d="M${MAP.x - 30} ${dy + 34}q8-70 46-66q40 6 44 66z" fill="#fff" stroke="#cfe3e9" stroke-width="3"/></g>
 ${[g1, g2, g3].map(([x, y], i) => `<g class="gt" data-g="${i}" transform="translate(${x} ${y})"><path class="leaf" d="M-24 -62h48v62h-48z" fill="#5d9fb0"/><path d="M-28 4V-66H28V4" fill="none" stroke="#f2fbfc" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/><path d="M-34 -70q34 -14 68 0" stroke="#fff" stroke-width="9" stroke-linecap="round" fill="none"/><text class="num" y="-20" font-size="30" font-weight="900" text-anchor="middle" fill="#fff">${i + 1}</text></g>`).join("")}
-${NAMES.map((n) => `<g class="ch" data-n="${n}"><g class="in"><circle r="19" fill="${WHO[n][1]}" stroke="#fff" stroke-width="3"/><text y="8" font-size="22" text-anchor="middle">${WHO[n][0]}</text></g></g>`).join("")}
+${NAMES.map((n) => `<g class="ch" data-n="${n}"><g class="in"><circle r="19" fill="${WHO[n][1]}" stroke="#fff" stroke-width="3"/>${faceSvg(n, 0, 0, 46, `<text y="8" font-size="22" text-anchor="middle">${WHO[n][0]}</text>`)}</g></g>`).join("")}
 <g class="snow" fill="#fff">${[...Array(34).keys()].map((i) => `<circle cx="${(i * 137) % 800}" cy="${(i * 71) % 620}" r="${1.6 + (i % 3)}" style="animation-delay:${-(i * 0.7) % 14}s"/>`).join("")}</g></svg>`;
   };
 
   return {
     names: NAMES, okPack,
     mount(node, p) { el = node; pack = okPack(p) ? p : GENERIC; mode = ""; },
+    redraw() { mode = ""; },
     custom: () => pack !== GENERIC,
-    letter() { if (mode === "letter") return; mode = "letter"; el.className = "letter"; el.innerHTML = heroPic(); },
+    // 左側いっぱいに出す1枚の絵。src が空なら片づける。絵は切り取らず、余白は同じ絵をぼかしてうめる
+    cover(src) {
+      let c = document.getElementById("cover");
+      if (!src) { c?.remove(); return; }
+      if (c?.dataset.src === src) return;
+      c?.remove(); c = document.createElement("div"); c.id = "cover"; c.dataset.src = src;
+      c.innerHTML = `<img src="${src}" alt=""><img src="${src}" alt="8匹とイーブイが、家に帰ってきた絵">`; el.append(c); c.getBoundingClientRect(); c.classList.add("on");
+    },
+    letter() { this.cover(""); if (mode === "letter") return; mode = "letter"; el.className = "letter"; el.innerHTML = heroPic(); },
     // o：g＝ひらいたとびらの数、home＝帰ってきた人、mt＝山を出すか、asama＝山の見え方、lit＝朝になったか、say＝話している人
     show(o) {
       const first = mode !== "map";

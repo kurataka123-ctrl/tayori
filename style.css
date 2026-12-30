@@ -117,3 +117,18 @@ dialog .end{border:0}input[type=file]{background:transparent;color:var(--text);f
 @keyframes fall{from{transform:translateY(-60px)}to{transform:translateY(660px)}}
 @media (prefers-reduced-motion:reduce){#stage *{transition-duration:.01s!important;animation:none!important}}
 .nb{white-space:nowrap}h2:focus{outline:none}
+
+/* 端末に保存した絵（art.js） */
+.art{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none;-webkit-user-drag:none}
+.hasart .say{grid-template-columns:60px 1fr}.hasart .say i{width:60px;height:60px}.say .art{width:92%;height:92%;filter:drop-shadow(0 1px 2px #0005)}
+.hasart .say i:has(.art){background-image:radial-gradient(circle at 50% 42%,#ffffffeb,#ffffff8c 62%,transparent 80%)}
+.seat .art{width:42px;height:38px}.mini .seat .art{width:28px;height:28px}.clue .art{width:28px;height:28px;margin:-2px -2px 0}.names .art{width:30px;height:26px;display:inline-block;vertical-align:bottom}.who4 .art{width:38px;height:32px;display:inline-block;vertical-align:bottom}.way .art{width:40px;height:33px;display:inline-block}
+
+/* 前足の場面の絵 */
+#hold:has(.art){position:relative;overflow:hidden;padding:0}#hold .art{position:absolute;inset:0;filter:blur(7px);opacity:.5}#hold:has(.art) svg{position:relative;width:62%;margin:auto;display:block;opacity:calc(1 - var(--p,0)*.8)}
+.frost.pic{background:#0b2b40;display:grid;place-items:center}.frost.pic img{width:100%;height:100%;object-fit:contain;padding:14px;min-height:0;filter:blur(calc((1 - var(--p,0))*16px))}.frost.pic::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 70px 12px #dff6fb;opacity:calc(1 - var(--p,0)*.6)}
+/* 最後のとびらの絵（パソコンの左側） */
+#cover{position:absolute;inset:0;overflow:hidden;opacity:0;transition:opacity 1.6s;background:var(--deep)}#cover.on{opacity:1}
+#cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}#cover img:first-child{object-fit:cover;filter:blur(26px) brightness(.7);scale:1.15}
+@media (prefers-reduced-motion:reduce){#cover{transition:none}}
+.artgrid [data-drop]{grid-column:1/-1;min-height:44px;place-content:center}

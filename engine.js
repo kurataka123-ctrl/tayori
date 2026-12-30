@@ -26,7 +26,7 @@ const note = (l) => { S.log.push(l); save(); };
 const on = (id, f) => $(id).addEventListener("click", f);
 const all = (q, f) => document.querySelectorAll(q).forEach(f);
 const val = (x) => (typeof x === "function" ? x() : x);
-const bubble = (l) => { const m = l.match(/^(.+?)：(.*)$/s); return m && WHO[m[1]] ? `<div class="say"><i style="background:${WHO[m[1]][1]}">${WHO[m[1]][0]}</i><b>${m[1]}</b><p>${m[2]}</p></div>` : `<p class="nar">${l}</p>`; };
+const bubble = (l) => { const m = l.match(/^(.+?)：(.*)$/s); return m && WHO[m[1]] ? `<div class="say"><i style="--c:${WHO[m[1]][1]};background-color:var(--c)">${face(m[1])}</i><b>${m[1]}</b><p>${m[2]}</p></div>` : `<p class="nar">${l}</p>`; };
 const bar = (h, top = "") => `<div class="bar">${top}<div>${h}</div></div>`;
 const mmss = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + "分" + String(s % 60).padStart(2, "0") + "秒"; };
 const how = (m, h) => `まちがい${m}回・ヒント${h}回`;
@@ -97,13 +97,13 @@ const early = () => { const h = new Date().getHours(); return h >= 4 && h < 12; 
 const dawn = () => !S.sentAt || Date.now() >= (S.due ?? due(S.sentAt));
 
 // ---------------- 画面の部品 ----------------
-const row = (k, edit) => { const q = Q[k], put = edit ? S.seat : q.ans; return `<div class="row"><em>${k ? "うしろの列" : "前の列"}</em><div class="seats">${[...SEATS].map((c) => `${c === "D" ? '<span class="aisle">通路</span>' : ""}<button ${edit ? `data-seat="${c}"` : "disabled"} class="seat ${put[c] ? "on" : ""}" aria-label="${c}席 ${put[c] || "空き"}"><small>${c}</small><span>${put[c] ? WHO[put[c]][0] : ""}</span></button>`).join("")}</div></div>`; };
+const row = (k, edit) => { const q = Q[k], put = edit ? S.seat : q.ans; return `<div class="row"><em>${k ? "うしろの列" : "前の列"}</em><div class="seats">${[...SEATS].map((c) => `${c === "D" ? '<span class="aisle">通路</span>' : ""}<button ${edit ? `data-seat="${c}"` : "disabled"} class="seat ${put[c] ? "on" : ""}" aria-label="${c}席 ${put[c] || "空き"}"><small>${c}</small><span>${put[c] ? face(put[c]) : ""}</span></button>`).join("")}</div></div>`; };
 const book = () => `<div class="mail" role="img" aria-label="真っ白な手紙。切手は${S.st.length}枚"><small>宛先</small><div class="book">${[1, 2, 3, 4, 5, 6, 7, 8].map((n) => { const x = S.st.includes(n - 1); return `<div class="${x ? "got" : ""}"><small>${n}${x ? " " + MARK[n - 1] : ""}</small>${x ? STAMP[n - 1] : ""}</div>`; }).join("")}</div></div>`;
 const clock = (t) => { const d = new Date(t); return `${d.getHours()}時${String(d.getMinutes()).padStart(2, "0")}分`; };
 const wait = (h, p, btn, next, more = "") => `<h2>${h}</h2>${book()}<p>${p}</p><p>それまでは、スマホをしまって、外をながめていよう。</p><div class="stack"><button id="pass" data-n="${next}">${btn}</button>${more}</div>`;
 const quiz = (k) => { const q = Q[k]; return `<h2>${k ? "うしろの列は、だれがどこ？" : "だれが、どの席にいる？"}</h2><p class="small">名前、席の順にタップ。${k ? "席は、ひとつ空いている。" : "もう一度押すと、もどせる。"}</p>
-<ul class="clue">${q.clue.map((l) => { const [w, x] = l.split("："); return `<li><i>${WHO[w][0]}</i><span><b>${w}</b> ${x}</span></li>`; }).join("")}</ul><div class="car"><div class="win"><span>窓</span><span>窓</span></div>${k ? `<div class="mini">${row(0, false)}</div>` + row(1, true) : row(0, true)}</div>
-${bar(`<button class="sub" id="hint">ヒント</button>${S.h[k] >= 3 || S.m[k] >= 3 ? '<button class="sub" id="skip">答えを見る</button>' : ""}<button id="check" ${Object.keys(S.seat).length < q.who.length ? "disabled" : ""}>確かめる</button>`, `<div class="reply" id="msg" role="status">${S.msg}</div><div class="who names" style="--n:${q.who.length}">${q.who.map((w) => `<button data-who="${w}" aria-pressed="${S.pick === w}" class="${Object.values(S.seat).includes(w) ? "used" : ""}">${WHO[w][0]}<br>${w}</button>`).join("")}</div>`)}`; };
+<ul class="clue">${q.clue.map((l) => { const [w, x] = l.split("："); return `<li><i>${face(w)}</i><span><b>${w}</b> ${x}</span></li>`; }).join("")}</ul><div class="car"><div class="win"><span>窓</span><span>窓</span></div>${k ? `<div class="mini">${row(0, false)}</div>` + row(1, true) : row(0, true)}</div>
+${bar(`<button class="sub" id="hint">ヒント</button>${S.h[k] >= 3 || S.m[k] >= 3 ? '<button class="sub" id="skip">答えを見る</button>' : ""}<button id="check" ${Object.keys(S.seat).length < q.who.length ? "disabled" : ""}>確かめる</button>`, `<div class="reply" id="msg" role="status">${S.msg}</div><div class="who names" style="--n:${q.who.length}">${q.who.map((w) => `<button data-who="${w}" aria-pressed="${S.pick === w}" class="${Object.values(S.seat).includes(w) ? "used" : ""}">${face(w)}<br>${w}</button>`).join("")}</div>`)}`; };
 const ticket = () => { const n = code(), d = n.split("-")[2]; return `<div class="tick"><b>帰りのきっぷ</b><p class="via">🚄 動きだした列車 → 🎿 雪の坂 → 🛏️ 旅の部屋 → 💤 眠たい列車 → 🏠 家</p>${KEYS.map(([k], i) => `<p>${line(k, d[i])}</p>`).join("")}<div><small>きっぷの番号　${n.slice(0, 5)}</small><strong>${n.slice(5)}</strong></div></div>`; };
 const at = (i) => D2.who.filter((w) => S.put[w] === i);
 const input = (ph) => `<input id="ans" aria-label="${ph}" placeholder="${ph}" autocomplete="off" enterkeyhint="done">`;
@@ -137,7 +137,7 @@ ${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? one("g
   },
   kit: () => `<h2>持ちものを確かめよう</h2><ul class="kit">${kit(KITPIC.doll, "グレイシアのぬいぐるみ", "この旅の案内役。便りの封筒をあずかっている。")}${kit(KITPIC.env, "封筒　4通", "書いてある時がきたら、ひとつずつひらく。切手も、この中に入っている。")}${kit(KITPIC.white, "真っ白な手紙　1通", "雪のもようの紙が1枚。封筒ではなく、透明なケースに入っている。切手が8枚そろうまで、かばんの中で大事に持っている。")}${kit(KITPIC.tube, "雪の筒　1本", "雪の国で使う。それまで、しまっておく。")}</ul>${bar('<button id="kitok">そろっている</button>')}`,
   doll: () => `<h2>グレイシアを、となりに</h2><p>かばんから出して、窓の外が見える所に座らせよう。</p><p>封筒をあずかってきたのは、この子。旅のあいだ、となりで案内してくれる。</p>${bar('<button id="pass" data-n="paw">座らせた</button>')}`,
-  paw: () => `<h2>前足に、そっとさわろう</h2><p>スマホを、テーブルかひざの上に置こう。片手で、ぬいぐるみの前足にさわる。もう片方の指で、下の結晶を押しつづけよう。</p><button id="hold" aria-label="押しつづける"><svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="#fff" stroke-linecap="round">${flake(38, 5)}</g></svg></button><p class="nar" id="holdt" role="status">指をはなさずに、3つ数えて。</p><div class="stack"><button class="sub" id="pass" data-n="hello">押さずに進む</button></div>`,
+  paw: () => `<h2>前足に、そっとさわろう</h2><p>スマホを、テーブルかひざの上に置こう。片手で、ぬいぐるみの前足にさわる。もう片方の指で、下の結晶を押しつづけよう。</p><button id="hold" aria-label="押しつづける">${pawPic() ? `<img class="art" src="${pawPic()}" alt="" draggable="false">` : ""}<svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="#fff" stroke-linecap="round">${flake(38, 5)}</g></svg></button><p class="nar" id="holdt" role="status">指をはなさずに、3つ数えて。</p><div class="stack"><button class="sub" id="pass" data-n="hello">押さずに進む</button></div>`,
   q0: () => quiz(0),
   q1: () => quiz(1),
   gap: () => wait("続きは、トンネルで", "エーフィの便りは、外が暗くならないと読めない。高崎のあとは、長いトンネルが続く。窓の外が暗くなったら、続けよう。", "窓の外が暗くなった", "tun", '<button class="sub" data-go="asama">もう、軽井沢を過ぎた</button>'),
@@ -168,7 +168,7 @@ ${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? one("g
   pcgo: () => `<h2>続きは、パソコンで</h2><p>グレイシアを、パソコンのとなりに座らせよう。手紙とスマホも、近くに置いておこう。</p><p>パソコンには、「届いた手紙の言葉を入れよう」と出ている。見あたらないときは、家の人に聞こう。</p><div class="stack"><button data-go="tick">帰りのきっぷを見る</button><button class="sub" data-go="read">${S.rh > 3 ? "手紙の写しを見る" : "手紙を読み直す"}</button></div><details><summary>パソコンが使えないとき</summary><div class="stack"><button class="sub" data-go="letter">このスマホで続ける</button></div></details>`,
   letter: () => `<h2>届いた手紙の言葉を入れよう</h2><p>三つの◯◯◯に入る、同じ言葉は？</p>${word("同じ言葉を入力")}`,
   d1: () => `<h2>1つ目：帰りの改札</h2>${gatePic()}<p>帰りのきっぷに書いてある番号を入れると、改札がひらく。</p><form id="f" class="stack"><label class="pre"><span>02-1-</span><input id="ans" aria-label="きっぷの番号の続き" placeholder="続きの番号" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label><div class="reply" id="msg" role="status">${S.msg}</div><button>きっぷを通す</button></form><div class="stack"><button class="sub" id="nonum">${S.lost ? "さがしても、見つからない" : "きっぷが見つからない"}</button></div>`,
-  d2() { const W = S.w.d2 || (S.w.d2 = { m: 0, h: 0, t: Date.now() }); return `<h2>2つ目：旅した順のとびら</h2><p>手紙にはった切手を見よう。右上の消印は、切手を受けとった場所の印。旅で最初に切手をくれた2匹から、順に送ろう。</p><div class="way">${D2.place.map((_, i) => `<button data-place="${i}">${i + 1}番目<span>${at(i).map((w) => WHO[w][0]).join(" ")}</span></button>`).join("")}</div><div class="who who4">${D2.who.map((w) => `<button data-who="${w}" aria-pressed="${S.pick === w}" class="${S.put[w] != null ? "used" : ""}">${WHO[w][0]}<br>${w}</button>`).join("")}</div>${bar(`<button class="sub" id="hint">ヒント</button>${W.h >= 3 || W.m >= 3 ? '<button class="sub" id="skip">答えを見る</button>' : ""}<button id="check" ${Object.keys(S.put).length < 8 ? "disabled" : ""}>確かめる</button>`, `<div class="reply" id="msg" role="status">${S.msg}</div>`)}`; },
+  d2() { const W = S.w.d2 || (S.w.d2 = { m: 0, h: 0, t: Date.now() }); return `<h2>2つ目：旅した順のとびら</h2><p>手紙にはった切手を見よう。右上の消印は、切手を受けとった場所の印。旅で最初に切手をくれた2匹から、順に送ろう。</p><div class="way">${D2.place.map((_, i) => `<button data-place="${i}">${i + 1}番目<span>${at(i).map(face).join(" ")}</span></button>`).join("")}</div><div class="who who4">${D2.who.map((w) => `<button data-who="${w}" aria-pressed="${S.pick === w}" class="${S.put[w] != null ? "used" : ""}">${face(w)}<br>${w}</button>`).join("")}</div>${bar(`<button class="sub" id="hint">ヒント</button>${W.h >= 3 || W.m >= 3 ? '<button class="sub" id="skip">答えを見る</button>' : ""}<button id="check" ${Object.keys(S.put).length < 8 ? "disabled" : ""}>確かめる</button>`, `<div class="reply" id="msg" role="status">${S.msg}</div>`)}`; },
   d3: () => `<h2>3つ目：重なる窓のとびら</h2><div class="sheet pcwin">${windowsPic(S.off)}</div><input type="range" id="off" min="-70" max="70" step="1" value="${S.off}" aria-label="窓を動かす"><p>つまみを動かして、2枚の窓を重ねよう。出てきた言葉を言われたら、なんて答える？</p>${word("答える言葉を入力")}`,
   gift: () => `<h2>最後の封筒</h2><p>旅に持っていかなかった封筒が、もう1通ある。家の人から、受けとろう。</p><div class="stack"><button data-go="last">受けとった</button></div>`,
   fin: () => `<h2>おかえりなさい</h2>${PC ? "" : road(4, CAME)}<p>「グレイシアからの便り」は、ここでおしまい。続きは、春に。</p>`,
@@ -184,6 +184,9 @@ const talk = () => {
   }).join("") + (hold ? "" : bar(`${end && t.alt ? `<button class="sub" data-go="${t.alt[1]}">${t.alt[0]}</button>` : ""}<button id="next">${end ? val(t.go) : "つぎへ"}</button>`));
 };
 
+// 前足にさわる場面の絵：選んだ絵、なければグレイシアの顔の絵、それもなければ出さない
+const pawPic = () => Art.own("paw") || Art.url("グレイシア");
+
 // パソコンの左側の絵を、場面に合わせる
 const GATES = { snowed: 0, d1: 0, voices: 1, d2: 1, way: 2, d3: 2, finale: 3, gift: 3, last: 3, fin: 3 };
 const stage = () => {
@@ -192,6 +195,8 @@ const stage = () => {
   const g = GATES[s] ?? 3, L = TALK[s] ? seen(s) : [], end = S.i >= L.length - 1, lit = g === 3;
   const home = s === "finale" ? CAME.slice(0, S.i > 8 ? S.i - 1 : S.i) : lit ? CAME : [], l = L[S.i], m = typeof l === "string" && l.match(/^(.+?)：/);
   Stage.show({ g, lit, home, asama: S.pc?.asama, mt: g > 1 || s === "d2" || (s === "voices" && end), say: m ? m[1] : "" });
+  // 選んだ絵があれば、イーブイまで帰ってきたところ（ただいまの最後の文）から、左側いっぱいに出す
+  Stage.cover(s === "finale" ? (end ? Art.own("door") : "") : lit ? Art.own("door") : "");
 };
 
 // ---------------- 音（パソコンだけ。その場で合成する短い音）【仮】 ----------------
@@ -276,11 +281,13 @@ const WIRE = {
   },
   kit() { on("kitok", () => { S.kit = 1; go("title"); }); },
   // 3秒押しつづけると、画面が凍って話が始まる
+  // 絵（場面の絵か、グレイシアの顔の絵）があるときは、押しているあいだに霜の中からあらわれ、少し見せてから進む
   paw() {
-    const h = $("hold"), f = $("frost"); let t0 = 0, id = 0;
-    const stop = () => { cancelAnimationFrame(id); t0 = 0; h.style.setProperty("--p", 0); f.style.opacity = 0; if ($("holdt")) $("holdt").textContent = "指をはなさずに、3つ数えて。"; };
-    const step = () => { if (!h.isConnected) return stop(); const p = Math.min(1, (performance.now() - t0) / 3000); h.style.setProperty("--p", p); f.style.opacity = p; $("holdt").textContent = ["ひとつ……", "ふたつ……", "みっつ……"][Math.min(2, Math.floor(p * 3))]; if (p >= 1) { stop(); return go("hello"); } id = requestAnimationFrame(step); };
-    const start = () => { if (t0) return; t0 = performance.now(); id = requestAnimationFrame(step); };
+    const h = $("hold"), f = $("frost"), src = pawPic(); let t0 = 0, id = 0, done = 0;
+    f.innerHTML = src ? `<img src="${src}" alt="">` : ""; f.classList.toggle("pic", !!src);
+    const stop = () => { cancelAnimationFrame(id); t0 = 0; h.style.setProperty("--p", 0); f.style.opacity = 0; f.style.setProperty("--p", 0); if ($("holdt")) $("holdt").textContent = "指をはなさずに、3つ数えて。"; };
+    const step = () => { if (!h.isConnected) return stop(); const p = Math.min(1, (performance.now() - t0) / 3000); h.style.setProperty("--p", p); f.style.opacity = p; f.style.setProperty("--p", p); $("holdt").textContent = ["ひとつ……", "ふたつ……", "みっつ……"][Math.min(2, Math.floor(p * 3))]; if (p >= 1) { if (!src) { stop(); return go("hello"); } done = 1; t0 = 0; setTimeout(() => { if (h.isConnected) { stop(); go("hello"); } else stop(); }, 1800); return; } id = requestAnimationFrame(step); };
+    const start = () => { if (t0 || done) return; t0 = performance.now(); id = requestAnimationFrame(step); };
     h.addEventListener("pointerdown", (e) => { h.setPointerCapture?.(e.pointerId); start(); });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach((n) => h.addEventListener(n, () => { if (t0) stop(); }));
     h.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -363,6 +370,8 @@ on("logClose", () => $("log").close());
 // ---------------- 始める ----------------
 // iPhoneのSafariでひらいたときは、アイコンの置き方だけを出す（記録がSafariとアイコンに分かれるのを防ぐ）
 const needIcon = () => !PC && navigator.standalone === false && !SET.browser;
+// 端末に保存した絵が読めたとき、変わったときに、描き直す
+const artOn = () => Art.change(() => { document.body.classList.toggle("hasart", Art.count() > 0); if (PC) Stage.redraw(); const a = $("ans"), v = a?.value, f = a && document.activeElement === a; draw(); if (a && $("ans")) { $("ans").value = v; if (f) $("ans").focus({ preventScroll: true }); } });
 function boot() {
   const x = load(KEY, null), OLD = { faint: "came", copy: "read", rec: PC ? "fin" : "title" };   // ver 1.2 までの場面の名前
   if (x) { x.scene = OLD[x.scene] || x.scene; x.back = OLD[x.back] || (/^end/.test(x.back) ? null : x.back); }
@@ -371,4 +380,5 @@ function boot() {
   if (needIcon()) S = { ...fresh(), scene: "setup" };
   if (PC) Stage.mount($("stage"), load(MAPKEY, null));
   draw();
+  artOn(); Art.load();
 }

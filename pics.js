@@ -1,7 +1,8 @@
 /* ================================================================
    pics.js ― 絵（SVG）。文は text.js、動かす仕組みは engine.js
    ----------------------------------------------------------------
-   絵は、すべてこのゲームのために描いたものと絵文字です。公式の絵は使いません。
+   絵は、すべてこのゲームのために描いたものと絵文字です。公式の絵は、このリポジトリに入れません。
+   端末に保存した絵があるときだけ、キャラクターの絵文字の代わりに出します（art.js）。
    ================================================================ */
 
 // 夜の便り（PAPER）と、重なる窓（OKA）の線。印刷した紙と同じ形なので、変えない
@@ -15,6 +16,10 @@ const OKA = {
   A: '<g transform="translate(0 3) scale(0.6)"><path d="M18 34L62 30"/><path d="M72 18C80 23 86 30 90 38"/></g><g transform="translate(46 3) scale(0.6)"><path d="M42 11C38 42 28 66 14 88"/><path d="M73 28C81 36 87 46 89 57"/></g><g transform="translate(92 3) scale(0.6)"><path d="M40 12C48 14 55 17 61 21"/><path d="M42 64C54 58 58 66 58 76C58 88 72 88 86 84"/></g><g transform="translate(138 3) scale(0.6)"><path d="M31 16C25 34 25 50 31 64C32 57 35 52 39 48"/></g>',
   B: '<g transform="translate(0 3) scale(0.6)"><path d="M40 12C41 40 41 62 40 82C30 90 16 82 20 70C28 54 78 44 82 66C84 82 68 90 56 88"/></g><g transform="translate(46 3) scale(0.6)"><path d="M14 36C33 33 52 28 58 33C66 41 58 72 50 84C46 90 40 87 34 82"/></g><g transform="translate(92 3) scale(0.6)"><path d="M26 40C42 38 56 36 70 34C54 52 36 70 20 86"/></g><g transform="translate(138 3) scale(0.6)"><path d="M66 13C75 40 72 73 47 92"/></g>',
 };
+// キャラクターの顔。端末に絵があれば絵、なければ絵文字
+const face = (n) => (Art.url(n) ? `<img class="art" src="${Art.url(n)}" alt="" draggable="false">` : WHO[n][0]);
+const faceSvg = (n, x, y, s, text) => (Art.url(n) ? `<image href="${Art.url(n)}" x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}"/>` : text);
+
 const INK = 'fill="none" stroke="#000" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"';
 const INKPC = INK.replace("#000", "#ffe9c9").replace('"11"', '"9"');
 
@@ -61,5 +66,5 @@ ${see ? `<path class="mt" d="M10 122L84 48Q92 42 100 48L178 122Z" fill="#7d93a3"
 <path d="M286 88L336 52L386 88V156H286Z" fill="#c4a983"/><path d="M278 92L336 48L394 92" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M336 90V156M286 122H386" stroke="#8a6f4d" stroke-width="3"/>
 ${[[296, 96], [346, 96], [346, 128]].map(([x, y]) => `<rect x="${x}" y="${y}" width="28" height="18" fill="${n === 4 ? "#ffe08a" : "#3a4a55"}"/>`).join("")}<rect x="300" y="128" width="20" height="28" fill="${n === 4 ? "#ffe08a" : "#6b4a2f"}"/>
 ${n === 4
-    ? `<g class="melt" ${who && who.length ? 'style="display:none"' : ""}><path d="M0 116Q100 96 200 112T400 104V210H0Z" fill="#eef8fa"/><ellipse cx="336" cy="112" rx="74" ry="62" fill="#cfe3e9"/></g>` + (who || []).map((w, i) => `<text x="${24 + i * 28}" y="${190 - (i % 2) * 18}" font-size="22">${WHO[w][0]}</text>`).join("")
+    ? `<g class="melt" ${who && who.length ? 'style="display:none"' : ""}><path d="M0 116Q100 96 200 112T400 104V210H0Z" fill="#eef8fa"/><ellipse cx="336" cy="112" rx="74" ry="62" fill="#cfe3e9"/></g>` + (who || []).map((w, i) => faceSvg(w, 35 + i * 28, 178 - (i % 2) * 20, 38, `<text x="${24 + i * 28}" y="${190 - (i % 2) * 18}" font-size="22">${WHO[w][0]}</text>`)).join("")
     : [0, 1, 2].map((i) => `<g transform="translate(${90 + i * 72} ${172 - i * 12})"><rect x="-15" y="-34" width="30" height="40" rx="4" fill="${i < n ? "none" : "#6fa8b8"}" stroke="#4d8797" stroke-width="4"/>${i < n ? "" : `<text x="0" y="-8" font-size="18" text-anchor="middle" fill="#fff" font-weight="900">${i + 1}</text>`}</g>`).join("") + '<ellipse cx="336" cy="112" rx="74" ry="62" fill="#cfe3e9" opacity=".55"/>'}</svg>`;
