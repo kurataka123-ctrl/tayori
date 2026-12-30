@@ -52,12 +52,15 @@ ${PC ? `<h3>家の地図</h3><p id="amap">${Stage.custom() ? "本当の家の地
 <h3>場面をえらぶ</h3><p class="small">ためしたあとは、下の「記録を消す」を押してから渡してください。</p><div class="jump">${JUMPS.map(([t, g]) => `<button class="sub" data-jump="${g}">${t}</button>`).join("")}</div>
 <h3>きっぷの番号を読む</h3><form id="dec" class="stack"><input id="num" aria-label="記録の番号" placeholder="02-1-……" autocomplete="off" autocapitalize="characters"><button class="sub">答えを見る</button></form><p id="out" class="reply" role="status"></p>
 ${!PC && navigator.standalone === false ? `<h3>ためす用</h3><div class="stack"><button class="sub" id="abrw">${SET.browser ? "アイコンの案内を出す" : "アイコンなしで、このまま遊ぶ"}</button></div>` : ""}
+<h3>旅の記録</h3><p class="small">選んだ答えと、かかった時間です。先の場面の名前も出ます。</p><div class="slip" id="recs">${recText().split("\n").map((x) => `<p>${x}</p>`).join("")}</div><div class="stack"><button class="sub" id="copy">記録をコピー</button>${navigator.share ? '<button class="sub" id="share">記録を共有</button>' : ""}</div><p id="recmsg" class="small" role="status"></p>
 <h3>記録を消す</h3><p class="small">遊んだ記録だけを消して、最初の画面にもどします。${PC ? "家の地図" : "目的地"}は残ります。消した記録は、もどせません。</p><div class="stack"><button class="sub danger" id="awipe">記録を消す</button><button id="aclose">とじる</button></div>`;
   d.showModal(); d.scrollTop = 0;
   offlineState().then((t) => { if ($("aoff")) $("aoff").textContent = t; });
   on("aclose", () => { stopTest(); d.close(); trySwitch(); });
   d.querySelectorAll("[data-jump]").forEach((b) => b.addEventListener("click", () => { stopTest(); d.close(); if (!PC) S.kit = 1; go(b.dataset.jump); }));
   $("dec").addEventListener("submit", (e) => { e.preventDefault(); const x = decode($("num").value); $("out").innerHTML = x ? x.map((y) => y[2]).join("<br>") : "番号がちがうようです。もう一度、見くらべてください。"; });
+  on("copy", async () => { try { await navigator.clipboard.writeText(recText()); $("recmsg").textContent = "コピーしました。"; } catch { $("recmsg").textContent = "コピーできませんでした。画面の文字を長押ししてください。"; } });
+  if ($("share")) on("share", () => navigator.share({ text: recText() }).catch(() => {}));
   on("awipe", (e) => {
     const b = e.currentTarget;
     if (!b.dataset.ok) { b.dataset.ok = 1; b.textContent = S.log.length ? `本当に消しますか？　会話${S.log.length}件の記録が消えます` : "本当に消しますか？"; return; }
