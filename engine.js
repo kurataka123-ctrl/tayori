@@ -52,19 +52,29 @@ const kana = (x) => KANJI.reduce((t, [a, b]) => t.split(a).join(b), x.normalize(
 // ---------------- 旅の記録と、きっぷの番号 ----------------
 // 番号は 話-版-答え-確かめ文字。問いの順番と答えの番号は変えない（変えるときは VER を上げる）
 const EP = "02", VER = "1", C31 = "0123456789ABCDEFGHJKLMNPQRSTUVW";
-const KEYS = [["shiro", 1], ["slope", 2], ["night", 3], ["cup", 2], ["real", 4], ["asama", 1]];   // [問い, 何通目か]
+const KEYS = [["shiro", 1], ["slope", 2], ["night", 3], ["cup", 4], ["real", 4], ["asama", 1]];   // [問い, 何通目か]
 const NAME = { cup: "雪の高さの予想", real: "本物の高さ" };
 const miss = (k) => (S.done.some((n) => +n >= KEYS.find((x) => x[0] === k)[1]) ? "X" : "0");   // X=飛ばした、0=まだ
 const ck = (x) => C31[[...x].reduce((t, c, i) => t + (c === "X" ? 17 : C31.indexOf(c)) * (i + 2), 0) % 31];
 const code = () => { const d = KEYS.map(([k]) => (S.a[k] == null ? miss(k) : C31[S.a[k] + (ASK[k] ? 1 : 0)])).join(""); return `${EP}-${VER}-${d}-${ck(EP + VER + d)}`; };
-const label = (k, c) => (c === "0" ? "まだ" : c === "X" ? (k === "real" ? "見ていない" : "飛ばした") : ASK[k] ? ASK[k].o[C31.indexOf(c) - 1]?.[0] : C31.indexOf(c) * 5 + "mL");
+const wari = (n) => `${n}割（${n * 5}mL）`;   // 雪の高さ。50mLの線の何割か
+const label = (k, c) => (c === "0" ? "まだ" : c === "X" ? (k === "real" ? "見ていない" : "飛ばした") : ASK[k] ? ASK[k].o[C31.indexOf(c) - 1]?.[0] : wari(C31.indexOf(c)));
 const line = (k, c) => `${ASK[k] ? ASK[k].name : NAME[k]}：${label(k, c)}`;
 const decode = (t) => {
   const x = t.normalize("NFKC").toUpperCase().replace(/[^0-9A-Z]/g, "").replace(/O/g, "0").replace(/I/g, "1").replace(/^.{7}$/, (m) => EP + VER + m), N = KEYS.length, d = x.slice(3, 3 + N);
   if (x.length !== 4 + N || x.slice(0, 3) !== EP + VER || ck(x.slice(0, -1)) !== x.at(-1)) return null;
   return KEYS.map(([k], i) => [k, d[i], line(k, d[i])]);
 };
-const answers = (x) => Object.fromEntries(x.map(([k, c]) => [k, "0X".includes(c) ? -1 : C31.indexOf(c) - (ASK[k] ? 1 : 0)]));
+// 紙のきっぷのマス（旅の順）。番号は、選択肢の番号（1〜）か、雪の高さ（1〜10割）。答えなかった問いは×
+const CELLS = [["shiro", "🚄"], ["asama", "🚄"], ["slope", "🎿"], ["cup", "🎿"], ["real", "🛏️"], ["night", "🛏️"]];
+const qname = (k) => (ASK[k] ? ASK[k].name : NAME[k]);
+const cell = (k, t) => {   // マスに書いた字 → 答え（-1＝×、null＝空か、ない番号）
+  const x = String(t || "").normalize("NFKC").trim().toUpperCase().replace(/[番割。.]+$/, "");
+  if (/^([X×✕✖╳]|バツ|ばつ)$/.test(x)) return -1;
+  const n = /^\d+$/.test(x) ? +x : 0;
+  return n >= 1 && n <= (ASK[k] ? ASK[k].o.length : 10) ? n - (ASK[k] ? 1 : 0) : null;
+};
+const pcode = (a) => { const d = KEYS.map(([k]) => (a[k] < 0 ? "X" : C31[a[k] + (ASK[k] ? 1 : 0)])).join(""); return `${EP}-${VER}-${d}-${ck(EP + VER + d)}`; };
 const back = (k, o) => { const v = S.pc?.[k]; return v >= 0 ? o[v] : null; };
 const spoke = () => { const p = S.pc; return !!p && (["shiro", "slope", "night"].some((k) => p[k] >= 0) || (p.cup >= 0 && p.real >= 0)); };
 const ROWS = [["座席・前の列", "q0", 1], ["座席・うしろの列", "q1", 1], ["トンネルの便り", "mirror", 1], ["夜の便り", "fold", 3], ["手紙の宛先", "post", 5]];
@@ -97,7 +107,7 @@ const go = (n) => {
   if (n === "told") S.rh = 4;
   if (n === "fold") S.fm = S.fh = 0;
   if (n === "mirror") { S.mm = S.mh = 0; if (!S.how.mirror) S.t.mirror = Date.now(); }
-  if (n === "d1") S.lost = 0;
+  if (n === "d1") S.lost = S.tc = 0;
   if (TALK[n]) note(seen(n)[0]);
   draw(); scrollTo(0, 0);
 };
@@ -114,11 +124,10 @@ const wait = (h, p, btn, next, more = "") => `<h2>${h}</h2>${book()}<p>${p}</p><
 const quiz = (k) => { const q = Q[k]; return `<h2>${k ? "うしろの列は、だれがどこ？" : "だれが、どの席にいる？"}</h2><p class="small">名前、席の順にタップ。${k ? "席は、ひとつ空いている。" : "もう一度押すと、もどせる。"}</p>
 <ul class="clue">${q.clue.map((l) => { const [w, x] = l.split("："); return `<li><i>${face(w)}</i><span><b>${w}</b> ${x}</span></li>`; }).join("")}</ul><div class="car"><div class="win"><span>窓</span><span>窓</span></div>${k ? `<div class="mini">${row(0, false)}</div>` + row(1, true) : row(0, true)}</div>
 ${bar(`<button class="sub" id="hint">ヒント</button>${S.h[k] >= 3 || S.m[k] >= 3 ? '<button class="sub" id="skip">答えを見る</button>' : ""}<button id="check" ${Object.keys(S.seat).length < q.who.length ? "disabled" : ""}>確かめる</button>`, `<div class="reply" id="msg" role="status">${S.msg}</div><div class="who names" style="--n:${q.who.length}">${q.who.map((w) => `<button data-who="${w}" aria-pressed="${S.pick === w}" class="${Object.values(S.seat).includes(w) ? "used" : ""}">${face(w)}<br>${w}</button>`).join("")}</div>`)}`; };
-const ticket = () => { const n = code(), d = n.split("-")[2]; return `<div class="tick"><b>帰りのきっぷ</b><p class="via">🚄 動きだした列車 → 🎿 雪の坂 → 🛏️ 旅の部屋 → 💤 眠たい列車 → 🏠 家</p>${KEYS.map(([k], i) => `<p>${line(k, d[i])}</p>`).join("")}<div><small>きっぷの番号　${n.slice(0, 5)}</small><strong>${n.slice(5)}</strong></div></div>`; };
 const at = (i) => D2.who.filter((w) => S.put[w] === i);
 const input = (ph) => `<input id="ans" aria-label="${ph}" placeholder="${ph}" autocomplete="off" enterkeyhint="done">`;
 const word = (ph) => { const W = S.w[S.scene] || (S.w[S.scene] = { m: 0, h: 0, t: Date.now() }); return `<form id="f" class="stack">${input(ph)}<div class="reply" id="msg" role="status">${S.msg}</div><button>答える</button></form><div class="stack"><button class="sub" id="hint">${W.h >= 3 ? "答えを見る" : "ヒント"}</button></div>`; };
-const range = () => `<p class="lv" id="lv">${S.lv * 5}mL</p><input type="range" id="r" min="1" max="10" value="${S.lv}" aria-label="水の高さ">`;
+const range = () => `<p class="lv" id="lv">${wari(S.lv)}</p><input type="range" id="r" min="1" max="10" value="${S.lv}" aria-label="水の高さ">`;
 const fin = (h, p) => `<h2>${h}</h2>${book()}<p>${p}</p><div class="stack"><button data-go="title">最初の画面へ</button></div>`;
 const pw = (n) => `合言葉は、最初の画面の「${n}」を押して入れる。`;
 const kit = (pic, b, t) => `<li>${pic}<b>${b}</b><span>${t}</span></li>`;
@@ -138,14 +147,14 @@ const V = {
     // 次にひらく封筒（終えた番号の次まで）は白くして、合言葉でひらけることを示す
     const top = Math.max(0, ...S.done.map(Number)) + 1, open = (n) => S.open.includes(n), next = (n) => !open(n) && +n <= top;
     const env = ENV.map(([n, t]) => `<button data-env="${n}" class="${open(n) || next(n) ? "" : "shut"}"><b>${n}</b><span>${t.replace(/、(.+)$/, "、<wbr><span class=\"nb\">$1</span>")}</span><small>${D(n) ? "読み返す" : open(n) ? "ひらける" : next(n) ? "合言葉で<br>ひらく" : "まだ"}</small></button>`).join("");
-    const tick = D("4") ? b("tick", "帰りのきっぷを見る", S.sent ? "sub" : "") : "";
+    const tick = D("4") || Object.keys(S.a).length ? b("tick", "旅の答えを見る", "sub") : "";
     // 手紙を冷凍庫に入れたあとは、続きのボタンを題のすぐ下に出す
     const post = S.st.length < 8 ? "" : S.read ? b("pcgo", "手紙の続きへ") + b("read", S.rh > 3 ? "手紙の写しを見る" : "手紙を読み直す", "sub") : S.sent ? `<p class="small">手紙は、冷凍庫の中。${dawn() ? "そろそろ、届いているかもしれない。" : S.day ? clock(S.due) + "をすぎたら、続きがひらく。" : "ひと晩待って、朝になったら続きがひらく。"}</p>` + b("night2", dawn() ? "手紙の続きへ" : "手紙のようすを見る") : b(S.posted ? "mail" : "post", S.posted ? "手紙の続きへ" : "宛先を読む");
     const cont = S.back && !(S.back === "night2" && S.sent && !S.read) ? '<div class="stack"><button id="cont">つづきから</button></div>' : "";
     return `${heroPic()}<h1>グレイシアからの便り</h1>${S.sent ? `<div class="stack">${post}${tick}</div>` : ""}${cont}<div class="env">${env}</div>
 ${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? one("gap2", "1通目の続きへ") : ""}${D("1") && !S.how.mirror && !D("4") ? one("tun", "エーフィの便りを読む") : ""}${S.a.cup != null && S.a.real == null ? one("cup2", "筒を見る") : ""}${D("2") && !D("4") && S.a.cup == null ? one("cup", "雪を筒に入れる") : ""}<h2>真っ白な手紙</h2>${book()}${S.sent ? "" : `<div class="stack">${S.st.length < 8 ? `<p class="small">切手があと${8 - S.st.length}枚そろうと、宛先が分かる。</p>` : post}${tick}</div>`}${ver()}`;
   },
-  kit: () => `<h2>持ちものを確かめよう</h2><ul class="kit">${kit(KITPIC.doll, "グレイシアのぬいぐるみ", "この旅の案内役。便りの封筒をあずかっている。")}${kit(KITPIC.env, "封筒　4通", "書いてある時がきたら、ひとつずつひらく。切手も、この中に入っている。")}${kit(KITPIC.white, "真っ白な手紙　1通", "雪のもようの紙が1枚。封筒ではなく、透明なケースに入っている。切手が8枚そろうまで、かばんの中で大事に持っている。")}${kit(KITPIC.tube, "雪の筒　1本", "雪の国で使う。それまで、しまっておく。")}</ul>${bar('<button id="kitok">そろっている</button>')}`,
+  kit: () => `<h2>持ちものを確かめよう</h2><ul class="kit">${kit(KITPIC.doll, "グレイシアのぬいぐるみ", "この旅の案内役。便りの封筒をあずかっている。")}${kit(KITPIC.env, "封筒　4通", "書いてある時がきたら、ひとつずつひらく。切手も、この中に入っている。")}${kit(KITPIC.white, "真っ白な手紙　1通", "雪のもようの紙が1枚。封筒ではなく、透明なケースに入っている。切手が8枚そろうまで、かばんの中で大事に持っている。")}${kit(KITPIC.tube, "雪の筒　1本", "雪の国で使う。それまで、しまっておく。")}${kit(KITPIC.pen, "書くもの　1本", "きっぷに番号を書く。消せるペンではなく、えんぴつかボールペン。")}</ul>${bar('<button id="kitok">そろっている</button>')}`,
   doll: () => `<h2>グレイシアを、となりに</h2><p>かばんから出して、窓の外が見える所に座らせよう。</p><p>封筒をあずかってきたのは、この子。旅のあいだ、となりで案内してくれる。</p>${bar('<button id="pass" data-n="paw">座らせた</button>')}`,
   paw: () => `<h2>前足に、そっとさわろう</h2><p>スマホを、テーブルかひざの上に置こう。片手で、ぬいぐるみの前足にさわる。もう片方の指で、下の結晶を押しつづけよう。</p><button id="hold" aria-label="押しつづける">${pawPic() ? `<img class="art" src="${pawPic()}" alt="" draggable="false">` : ""}<svg viewBox="-50 -50 100 100" aria-hidden="true"><g fill="none" stroke="#fff" stroke-linecap="round">${flake(38, 5)}</g></svg></button><p class="nar" id="holdt" role="status">指をはなさずに、3つ数えて。</p>`,
   q0: () => quiz(0),
@@ -153,16 +162,16 @@ ${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? one("g
   gap: () => wait("続きは、トンネルで", "エーフィの便りは、外が暗くならないと読めない。高崎のあとは、長いトンネルが続く。窓の外が暗くなったら、続けよう。", "窓の外が暗くなった", "tun", '<button class="sub" data-go="asama">もう、軽井沢を過ぎた</button>'),
   gap2: () => wait("続きは、軽井沢の先で", "軽井沢駅を出たら、すぐに続けよう。外がよく見えるのは、はじめの数分だけ。", "軽井沢を出た", "asama"),
   mirror: () => `<h2>エーフィの便り</h2><div class="glass"><div id="rev" style="${S.mh >= 3 ? "transform:none" : ""}">ながい　よるの<br>さきに<br><b>たいよう</b></div></div><p>窓にうつして、いちばん大きな言葉を読もう。</p><p class="small">窓にうつらないときは、ヒントを使おう。</p><form id="f" class="stack">${input("大きな言葉を入力")}<div class="reply" id="msg" role="status">${S.msg}</div><button>答える</button></form><div class="stack"><button class="sub" id="hint">${S.mh >= 3 ? "答えを見る" : "ヒント"}</button>${S.a.asama == null && !S.how.mirror ? '<button class="sub" data-go="asama">もう、軽井沢を過ぎた</button>' : ""}</div>`,
-  end1: () => fin("1通目は、ここまで", "スキー場に着いて、雪にさわったら、2番の封筒をひらこう。" + pw(2) + (S.how.mirror ? "" : "</p><p>エーフィの便りは、夜の暗い窓でも読める。最初の画面から、いつでもひらける。")),
+  end1: () => fin("1通目は、ここまで", "スキー場に着いて、雪にさわったら、2番の封筒をひらこう。" + pw(2) + "</p><p>きっぷの「浅間山は」のマスは、宿に着いてからで大丈夫。" + (S.how.mirror ? "" : "</p><p>エーフィの便りは、夜の暗い窓でも読める。最初の画面から、いつでもひらける。")),
   lock() { const n = S.lock || "2"; return `<h2>${ENV[n - 1][1].replace("ひらいて", '<span class="nb">ひらいて</span>')}</h2><p>その時がきたら、${n}番の封筒をひらこう。中に、合言葉が書いてある。</p><form id="f" class="stack">${input("合言葉を入力")}<div class="reply" id="msg" role="status">${S.msg}</div><button>ひらく</button></form><div class="stack"><button class="sub" id="lost">${S.lost ? "さがしても、見つからない" : "封筒が見つからない"}</button></div>`; },
   gps: () => `<h2>雪の気配をさがす</h2><p>滑りはじめる前に、安全な所で立ち止まろう。グレイシアが近くにいたら、かばんから少しだけ顔を出してあげよう。</p><p class="small">寒いときは、ボタンを押したあと、建物の中で続きを読もう。</p><div class="reply" id="msg" role="status">${S.msg}</div><div class="stack"><button id="seek" ${S.g ? "disabled" : ""}>${S.g ? "さがしている……" : "雪の気配をさがす"}</button>${SET.spot && S.gf ? '<button class="sub" id="pass" data-n="arrive">見つかったことにして進む</button>' : ""}</div>`,
-  end2: () => fin("2通目は、ここまで", "切手は封筒に入れたまま、スマホは上着の内側にしまおう。</p><p>滑りおわったら、帰る前に、最初の画面の「雪を筒に入れる」を押そう。</p><p>次の封筒は、部屋に戻ってから。夜でも、次の朝でも大丈夫。" + pw(3)),
-  cup: () => `<h2>雪を、筒に入れよう</h2><p>50mLの線まで、押さえずにふんわり入れる。全部とけたら、水はどこまでになる？　予想しよう。</p>${cup(S.lv, null)}${range()}${bar('<button class="sub" id="none">あとでやる</button><button id="set">この高さにする</button>')}`,
+  end2: () => fin("2通目は、ここまで", "切手は封筒に入れたまま、スマホは上着の内側にしまおう。きっぷは、宿で書こう。</p><p>滑りおわったら、帰る前に、最初の画面の「雪を筒に入れる」を押そう。</p><p>次の封筒は、部屋に戻ってから。夜でも、次の朝でも大丈夫。" + pw(3)),
+  cup: () => `<h2>雪を、筒に入れよう</h2><p>50mLの線まで、押さえずにふんわり入れる。全部とけたら、水は50mLの線の何割になる？　予想しよう。</p>${cup(S.lv, null)}${range()}${bar('<button class="sub" id="none">あとでやる</button><button id="set">この高さにする</button>')}`,
   cup2: () => `<h2>水は、どこまである？</h2><p>筒をまっすぐ立てて、本物の水の高さに合わせよう。</p>${cup(S.lv, S.a.cup)}${range()}${bar('<button class="sub" id="notyet">まだとけていない</button><button id="set">この高さだった</button>')}`,
   fold: () => `<h2>ブラッキーの便り</h2><p>模様の紙から、5文字の言葉を見つけよう。</p><div class="sheet">${foldPic(S.fh >= 3)}</div><form id="f" class="stack">${input("見つけた言葉を入力")}<div class="reply" id="msg" role="status">${S.msg}</div><button>答える</button></form><div class="stack"><button class="sub" id="hint">${S.fh >= 3 ? "答えを見る" : "ヒント"}</button></div>`,
-  end3: () => fin("3通目は、ここまで", "帰りの列車が動きだしたら、4番の封筒をひらこう。" + pw(4)),
-  end4: () => `<h2>旅の便りは、これで全部</h2>${ticket()}${book()}<p>切手が8枚そろった。手紙の1番と5番の枠に、切手をはろう。まだはっていない切手があれば、それもはろう。8枚ともはったら、宛先を読もう。</p><p>きっぷは、最初の画面からいつでも見られる。</p><div class="stack"><button data-go="post">手紙の宛先を読む</button></div>`,
-  tick: () => `<h2>帰りのきっぷ</h2>${ticket()}<p>この番号は、旅の最後に使う。それまで、なくさないように。</p>`,
+  end3: () => fin("3通目は、ここまで", "きっぷの空いているマスを、うめておこう。答えを忘れたら、最初の画面の「旅の答えを見る」を押そう。</p><p>帰りの列車が動きだしたら、4番の封筒をひらこう。" + pw(4)),
+  end4: () => `<h2>旅の便りは、これで全部</h2>${book()}<p>切手が8枚そろった。手紙の1番と5番の枠に、切手をはろう。まだはっていない切手があれば、それもはろう。8枚ともはったら、宛先を読もう。</p><p>きっぷは、真っ白な手紙と一緒に、ケースにしまおう。</p><div class="stack"><button data-go="post">手紙の宛先を読む</button></div>`,
+  tick: () => `<h2>旅の答え</h2><p>番号を、紙のきっぷの同じ名前のマスに書こう。</p><ul class="cells">${CELLS.map(([k, e]) => { const v = S.a[k], x = v == null && miss(k) === "X"; return `<li><small>${e} ${qname(k)}</small><b>${v != null ? v + (ASK[k] ? 1 : 0) : x ? "×" : ""}</b><span>${v != null ? (ASK[k] ? ASK[k].o[v][0] : wari(v)) : x ? "答えなかった" : "まだ"}</span></li>`; }).join("")}</ul>`,
   post: () => `<h2>手紙の宛先は？</h2>${book()}<p>切手の字を、番号の順に読もう。</p>${word("宛先を入力")}`,
   mail: () => `<h2>家に着いたら、手紙を出そう</h2><ul class="kit">${num(1, "真っ白な手紙をケースから出して、4番の封筒に入っていた袋に入れる。切手は、はったままでいい。")}${num(2, "袋を、冷凍庫に平らに入れる。")}</ul><p>それまでは、スマホをしまって大丈夫。</p><div class="stack"><button data-go="${early() && !S.sentAt ? "when" : "sent"}">冷凍庫に入れた</button></div>`,
   when: () => `<h2>手紙は、いつ入れた？</h2><div class="stack"><button id="slept">夜のうちに入れてあった</button><button id="now">いま入れた</button></div>`,
@@ -175,9 +184,14 @@ ${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? one("g
     const r = S.rh || 0, L = LINES.slice(0, r > 3 ? 4 : Math.max(0, r - 1));
     return `<h2>${r > 3 ? "手紙の写し" : "手紙を読もう"}</h2>${r > 3 ? "" : "<p>届いた手紙を、声に出して読んでみよう。</p>"}${r === 1 ? bubble("グレイシア：明るい所で、紙を少しかたむけてみて。字は、4行あるわ。") : r > 1 && r < 4 ? bubble("グレイシア：ここまでは、こう書いてあるわ。続きは、読めそう？") : ""}${L.length ? `<div class="slip">${L.map((l) => `<p>${l}</p>`).join("")}</div>` : ""}<div class="stack"><button data-go="pcgo">${r > 3 ? "パソコンへ進む" : "読めた"}</button>${r > 3 ? "" : `<button class="sub" id="help">${["読めない所がある", "まだ読めない", "次の行も教えてもらう", "残りも教えてもらう"][r]}</button>`}</div>`;
   },
-  pcgo: () => `<h2>続きは、パソコンで</h2><p>グレイシアを、パソコンのとなりに座らせよう。手紙とスマホも、近くに置いておこう。</p><p>パソコンには、「届いた手紙の言葉を入れよう」と出ている。見あたらないときは、家の人に聞こう。</p><div class="stack"><button data-go="tick">帰りのきっぷを見る</button><button class="sub" data-go="read">${S.rh > 3 ? "手紙の写しを見る" : "手紙を読み直す"}</button></div><details><summary>パソコンが使えないとき</summary><div class="stack"><button class="sub" data-go="letter">このスマホで続ける</button></div></details>`,
+  pcgo: () => `<h2>続きは、パソコンで</h2><p>グレイシアを、パソコンのとなりに座らせよう。手紙ときっぷとスマホも、近くに置いておこう。</p><p>パソコンには、「届いた手紙の言葉を入れよう」と出ている。見あたらないときは、家の人に聞こう。</p><div class="stack"><button data-go="tick">旅の答えを見る</button><button class="sub" data-go="read">${S.rh > 3 ? "手紙の写しを見る" : "手紙を読み直す"}</button></div><details><summary>パソコンが使えないとき</summary><div class="stack"><button class="sub" data-go="letter">このスマホで続ける</button></div></details>`,
   letter: () => `<h2>届いた手紙の言葉を入れよう</h2><p>三つの◯◯◯に入る、同じ言葉は？</p>${word("同じ言葉を入力")}`,
-  d1: () => `<h2>1つ目：帰りの改札</h2>${gatePic()}<p>帰りのきっぷに書いてある番号を入れると、改札がひらく。</p><form id="f" class="stack"><label class="pre"><span>02-1-</span><input id="ans" aria-label="きっぷの番号の続き" placeholder="続きの番号" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label><div class="reply" id="msg" role="status">${S.msg}</div><button>きっぷを通す</button></form><div class="stack"><button class="sub" id="nonum">${S.lost ? "さがしても、見つからない" : "きっぷが見つからない"}</button></div>`,
+  d1() {
+    const T = S.tk || (S.tk = {});
+    // 6つとも入れたら、言葉で見せて確かめる。ちがう所を押すと、そのマスへもどる
+    if (S.tc) return `<h2>1つ目：帰りの改札</h2>${bubble("イーブイ：きっぷには、こう書いてあるよ。これで合ってる？")}<div class="chk">${CELLS.map(([k, e]) => { const v = cell(k, T[k]); return `<button data-fix="${k}"><small>${e} ${qname(k)}</small><b>${v < 0 ? "×" : v + (ASK[k] ? 1 : 0)}</b><span>${v < 0 ? "答えなかった" : ASK[k] ? ASK[k].o[v][0] : wari(v)}</span></button>`; }).join("")}</div><p class="small">ちがう所があれば、そこを押すと直せる。</p><div class="stack"><button id="pass1">合っている。きっぷを通す</button></div>`;
+    return `<h2>1つ目：帰りの改札</h2>${gatePic()}<p>帰りのきっぷの6つのマスを、そのまま入れよう。</p><form id="f" class="stack"><div class="tk">${CELLS.map(([k, e]) => `<label><small>${e} ${qname(k)}</small><input data-cell="${k}" value="${String(T[k] || "").replace(/[&"<]/g, "")}" maxlength="4" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"></label>`).join("")}</div><p class="small">×は、エックス（X）のキーでも入る。</p><div class="reply" id="msg" role="status">${S.msg}</div><button>きっぷを見せる</button></form><div class="stack"><button class="sub" id="nonum">${S.lost ? "さがしても、見つからない" : "きっぷが見つからない"}</button></div>`;
+  },
   d2() { const W = S.w.d2 || (S.w.d2 = { m: 0, h: 0, t: Date.now() }); return `<h2>2つ目：旅した順のとびら</h2><p>手紙にはった切手を見よう。右上の消印は、切手を受けとった場所の印。旅で最初に切手をくれた2匹から、順に送ろう。</p><div class="way">${D2.place.map((_, i) => `<button data-place="${i}">${i + 1}番目<span>${at(i).map(face).join(" ")}</span></button>`).join("")}</div><div class="who who4">${D2.who.map((w) => `<button data-who="${w}" aria-pressed="${S.pick === w}" class="${S.put[w] != null ? "used" : ""}">${face(w)}<br>${w}</button>`).join("")}</div>${bar(`<button class="sub" id="hint">ヒント</button>${W.h >= 3 || W.m >= 3 ? '<button class="sub" id="skip">答えを見る</button>' : ""}<button id="check" ${Object.keys(S.put).length < 8 ? "disabled" : ""}>確かめる</button>`, `<div class="reply" id="msg" role="status">${S.msg}</div>`)}`; },
   d3: () => `<h2>3つ目：重なる窓のとびら</h2><div class="sheet pcwin">${windowsPic(S.off)}</div><input type="range" id="off" min="-70" max="70" step="1" value="${S.off}" aria-label="窓を動かす"><p>つまみを動かして、2枚の窓を重ねよう。出てきた言葉を言われたら、なんて答える？</p>${word("答える言葉を入力")}`,
   gift: () => `<h2>最後の封筒</h2><p>旅に持っていかなかった封筒が、もう1通ある。家の人から、受けとろう。</p><div class="stack"><button data-go="last">受けとった</button></div>`,
@@ -190,7 +204,7 @@ const talk = () => {
   return (t.pic && !PC ? `<div class="pic">${t.pic(S.i, end)}</div>` : "") + L.slice(0, S.i + 1).map((x) => {
     if (!x.ask) return bubble(x);
     const k = S.a[x.ask], o = ASK[x.ask].o;
-    return k == null ? `<div class="stack">${o.map((c, n) => `<button data-ask="${n}">${c[0]}</button>`).join("")}</div>` : `<div class="me"><p>${o[k][0]}</p></div>` + bubble(o[k][1]);
+    return k == null ? `<div class="stack">${o.map((c, n) => `<button data-ask="${n}"><b>${n + 1}</b><span>${c[0]}</span></button>`).join("")}</div>` : `<div class="me"><p><b>${k + 1}</b>${o[k][0]}</p></div>` + bubble(o[k][1]);
   }).join("") + (hold ? "" : bar(`${end && t.alt ? `<button class="sub" data-go="${t.alt[1]}">${t.alt[0]}</button>` : ""}<button id="next">${end ? val(t.go) : "つぎへ"}</button>`));
 };
 
@@ -253,7 +267,7 @@ function wireTalk(s) {
     if (s === "finale" && S.i <= 10) sound("home");
     draw(); ($("next") || document.querySelector("[data-ask]")).focus({ preventScroll: true }); rise(1);
   });
-  all("[data-ask]", (b) => b.addEventListener("click", () => { const k = L[S.i].ask, o = ASK[k].o[+b.dataset.ask]; S.a[k] = +b.dataset.ask; note("あなた：" + o[0]); note(o[1]); draw(); $("next").focus({ preventScroll: true }); rise(2); }));
+  all("[data-ask]", (b) => b.addEventListener("click", () => { const k = L[S.i].ask, o = ASK[k].o[+b.dataset.ask]; S.a[k] = +b.dataset.ask; note(`あなた：${S.a[k] + 1}　${o[0]}`); note(o[1]); draw(); $("next").focus({ preventScroll: true }); rise(2); }));
 }
 
 function wireWord(s) {
@@ -279,8 +293,8 @@ const wireSeats = (k) => {
   on("check", () => { if ([...SEATS].every((c) => S.seat[c] === q.ans[c])) return win(""); S.m[k]++; say(`${k ? "エーフィ" : "グレイシア"}：どこかがちがうみたい。ひとりずつ、言葉と見くらべて。`); redraw("#check"); });
 };
 const wireCup = (s) => {
-  $("r").addEventListener("input", (e) => { S.lv = +e.target.value; $("lv").textContent = S.lv * 5 + "mL"; document.querySelector(".cup").outerHTML = cup(S.lv, s === "cup2" ? S.a.cup : null); save(); });
-  on("set", () => { S.a[s === "cup" ? "cup" : "real"] = S.lv; note(`${s === "cup" ? "予想" : "本物"}の高さ：${S.lv * 5}mL`); go(s === "cup" ? "guess" : "melt"); });
+  $("r").addEventListener("input", (e) => { S.lv = +e.target.value; $("lv").textContent = wari(S.lv); document.querySelector(".cup").outerHTML = cup(S.lv, s === "cup2" ? S.a.cup : null); save(); });
+  on("set", () => { S.a[s === "cup" ? "cup" : "real"] = S.lv; note(`${s === "cup" ? "予想" : "本物"}の高さ：${wari(S.lv)}`); go(s === "cup" ? "guess" : "melt"); });
   if ($("none")) on("none", () => go("title"));
   if ($("notyet")) on("notyet", () => go("title"));
 };
@@ -326,8 +340,19 @@ const WIRE = {
     submit((raw) => { const a = kana(raw); if (!a) return; if (a === "ゆきあかり") return win(""); keep(() => { S.fm++; say("ブラッキー：……ちがうな。まだ、半分しか見ていない。"); }); });
   },
   d1() {
-    on("nonum", () => { if (S.lost) { S.lost = 0; S.pc = null; S.num = ""; sound("gate"); return go("voices"); } S.lost = 1; S.msg = "スマホの最初の画面をひらいて、「帰りのきっぷを見る」を押してみよう。"; draw(); });
-    submit((raw) => { if (!raw.trim()) return; const x = decode(raw); if (x) { S.pc = answers(x); const d = x.map((y) => y[1]).join(""); S.num = `${EP}-${VER}-${d}-${ck(EP + VER + d)}`; sound("gate"); return go("voices"); } keep(() => { S.msg = "改札は閉じたまま。きっぷの番号と、もう一度見くらべてみて。"; }); });
+    const at = (k) => document.querySelector(`[data-cell="${k}"]`);
+    all("[data-fix]", (x) => x.addEventListener("click", () => { S.tc = 0; S.msg = ""; draw(); at(x.dataset.fix).focus(); at(x.dataset.fix).select(); }));
+    if (S.tc) return on("pass1", () => { S.pc = Object.fromEntries(CELLS.map(([k]) => [k, cell(k, S.tk[k])])); S.num = pcode(S.pc); S.tc = 0; sound("gate"); go("voices"); });
+    all("[data-cell]", (x) => x.addEventListener("input", () => { S.tk[x.dataset.cell] = x.value; save(); }));
+    on("nonum", () => { if (S.lost) { S.lost = 0; S.pc = null; S.num = ""; sound("gate"); return go("voices"); } S.lost = 1; S.msg = "家の人に、予備のきっぷをもらおう。スマホの「旅の答えを見る」を見ながら、書きなおせるよ。"; draw(); });
+    $("f").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const bad = CELLS.map(([k]) => k).filter((k) => cell(k, S.tk[k]) == null), hole = bad.find((k) => !String(S.tk[k] || "").trim());
+      if (!bad.length) { S.tc = 1; S.msg = ""; draw(); scrollTo(0, 0); return $("pass1").focus({ preventScroll: true }); }
+      const k = hole || bad[0];
+      S.msg = hole ? "サンダース：空いているマスがあるぞ。答えなかった問いは、×を入れてくれ！" : "サンダース：その番号は、選べる答えの中にないぞ。もう一度、きっぷを見てくれ！";
+      draw(); at(k).focus(); at(k).select();
+    });
   },
   d2() {
     const W = S.w.d2, win = (x = "") => { first("d2", W.t, how(W.m, W.h) + x); sound("gate"); go("way"); };
