@@ -86,6 +86,7 @@ const recText = () => {
 };
 
 // ---------------- 場面の移動 ----------------
+const TUBE = ["cup", "cup2", "guess", "melt"];
 const go = (n) => {
   const old = TALK[S.scene];
   if (old && old.stamp) S.st = [...new Set([...S.st, ...old.stamp])].sort();
@@ -93,12 +94,13 @@ const go = (n) => {
   if (n === "fin" && !S.done.includes("5")) S.done.push("5");
   // エーフィの便りを、浅間山のあと（夜など）に最初の画面から読むときだけ、浅間山へ進まない
   if (n === "tun") S.eve = S.scene === "title" && S.a.asama != null && !S.how.mirror ? 1 : 0;
+  const from = S.scene;
   S.scene = n; S.i = 0; S.msg = "";
   if (n === "q0" || n === "q1") { const k = +n[1]; S.seat = {}; S.pick = null; S.m[k] = S.h[k] = 0; if (!S.how[n]) S.t[n] = Date.now(); }
   if (n === "gps") S.g = S.gf = 0;
   if (n === "cup" || n === "cup2") S.lv = 5;
   if (n === "dark") { const h = new Date().getHours(); S.tm = h >= 17 || h < 5 ? "n" : h < 10 ? "m" : "d"; S.late = h >= 20 || h < 5; }
-  if (n === "title") S.back = null;
+  if (n === "title" && !(TUBE.includes(from) && !TUBE.includes(S.back))) S.back = null;   // 筒を見てきたあとは、会話の途中へもどれる
   if (WORD[n] || n === "d1" || n === "d2") { S.w[n] = { m: 0, h: 0, t: Date.now() }; S.pick = null; S.put = {}; S.off = 70; }
   if (n === "mail") S.posted = 1;
   if (n === "sent" && !S.sentAt) { S.sentAt = Date.now(); S.due = due(S.sentAt); }
@@ -169,7 +171,7 @@ ${!D("1") && S.how.mirror && !["sun", "gap2", "asama"].includes(S.back) ? one("g
   cup: () => `<h2>雪を、筒に入れよう</h2><p>50mLの線まで、押さえずにふんわり入れる。全部とけたら、水は50mLの線の何割になる？　予想しよう。</p>${cup(S.lv, null)}${range()}${bar('<button class="sub" id="none">あとでやる</button><button id="set">この高さにする</button>')}`,
   cup2: () => `<h2>水は、どこまである？</h2><p>筒をまっすぐ立てて、本物の水の高さに合わせよう。</p>${cup(S.lv, S.a.cup)}${range()}${bar('<button class="sub" id="notyet">まだとけていない</button><button id="set">この高さだった</button>')}`,
   fold: () => `<h2>ブラッキーの便り</h2><p>模様の紙から、5文字の言葉を見つけよう。</p><div class="sheet">${foldPic(S.fh >= 3)}</div><form id="f" class="stack">${input("見つけた言葉を入力")}<div class="reply" id="msg" role="status">${S.msg}</div><button>答える</button></form><div class="stack"><button class="sub" id="hint">${S.fh >= 3 ? "答えを見る" : "ヒント"}</button></div>`,
-  end3: () => fin("3通目は、ここまで", "きっぷの空いているマスを、うめておこう。答えを忘れたら、最初の画面の「旅の答えを見る」を押そう。</p><p>帰りの列車が動きだしたら、4番の封筒をひらこう。" + pw(4)),
+  end3: () => fin("3通目は、ここまで", "きっぷの空いているマスを、うめておこう。答えを忘れたら、最初の画面の「旅の答えを見る」を押そう。" + (S.a.cup != null && S.a.real == null ? "</p><p>雪の筒は、とけたら最初の画面の「筒を見る」を押そう。帰りの列車に乗る前に、見ておこう。" : "") + "</p><p>帰りの列車が動きだしたら、4番の封筒をひらこう。" + pw(4)),
   end4: () => `<h2>旅の便りは、これで全部</h2>${book()}<p>切手が8枚そろった。手紙の1番と5番の枠に、切手をはろう。まだはっていない切手があれば、それもはろう。8枚ともはったら、宛先を読もう。</p><p>きっぷは、真っ白な手紙と一緒に、ケースにしまおう。</p><div class="stack"><button data-go="post">手紙の宛先を読む</button></div>`,
   tick: () => `<h2>旅の答え</h2><p>番号を、紙のきっぷの同じ名前のマスに書こう。</p><ul class="cells">${CELLS.map(([k, e]) => { const v = S.a[k], x = v == null && miss(k) === "X"; return `<li><small>${e} ${qname(k)}</small><b>${v != null ? v + (ASK[k] ? 1 : 0) : x ? "×" : ""}</b><span>${v != null ? (ASK[k] ? ASK[k].o[v][0] : wari(v)) : x ? "答えなかった" : "まだ"}</span></li>`; }).join("")}</ul>`,
   post: () => `<h2>手紙の宛先は？</h2>${book()}<p>切手の字を、番号の順に読もう。</p>${word("宛先を入力")}`,
@@ -301,7 +303,7 @@ const wireCup = (s) => {
 
 const WIRE = {
   title() {
-    if ($("cont")) on("cont", () => { S.scene = S.back; S.back = null; draw(); });
+    if ($("cont")) on("cont", () => { S.scene = S.back; S.back = null; S.i = TALK[S.scene] ? Math.min(S.bi || 0, seen(S.scene).length - 1) : 0; draw(); });
     all("[data-env]", (b) => b.addEventListener("click", () => { const n = b.dataset.env; if (S.open.includes(n)) return go(ENV[n - 1][2]); S.lock = n; S.lost = 0; go("lock"); }));
   },
   kit() { on("kitok", () => { S.kit = 1; go("title"); }); },
@@ -399,7 +401,7 @@ const wake = () => { if (!document.hidden && dawn() && ((S.scene === "night2" &&
 document.addEventListener("visibilitychange", wake); addEventListener("pageshow", wake); setInterval(() => { if (S.scene === "night2") wake(); }, 30000);
 
 // ---------------- 上のボタンと、会話の記録 ----------------
-on("homeBtn", () => { stopSeek(); if (/^end/.test(S.scene)) S.back = null; else if (!["lock", "kit", "title", "tick", "pcgo"].includes(S.scene)) S.back = S.scene; S.msg = ""; S.scene = "title"; draw(); scrollTo(0, 0); });
+on("homeBtn", () => { stopSeek(); if (/^end/.test(S.scene)) S.back = null; else if (!["lock", "kit", "title", "tick", "pcgo", "cup", "cup2"].includes(S.scene)) { S.back = S.scene; S.bi = S.i; } S.msg = ""; S.scene = "title"; draw(); scrollTo(0, 0); });
 on("logBtn", () => { $("logBody").innerHTML = S.log.map((l) => `<p>${l}</p>`).join(""); $("log").showModal(); $("log").scrollTop = 1e6; });
 on("logClose", () => $("log").close());
 
